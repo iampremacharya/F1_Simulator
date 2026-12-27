@@ -3,6 +3,38 @@ import type { CarIdentity, VehicleTelemetry } from '../core/types.ts';
 import type { CarSpec } from './carSpec.ts';
 import { clamp } from '../core/math.ts';
 
+// Smooth cross sections give the bodywork a continuous, moulded surface.
+function bodyLoft(sections: Array<[number, number, number, number]>): THREE.BufferGeometry {
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  const sides = 20;
+  for (const [z, halfWidth, halfHeight, centerY] of sections) {
+    for (let j = 0; j < sides; j++) {
+      const angle = j / sides * Math.PI * 2;
+      const c = Math.cos(angle), t = Math.sin(angle);
+      const x = Math.sign(c) * Math.pow(Math.abs(c), 0.72) * halfWidth;
+      const y = Math.sign(t) * Math.pow(Math.abs(t), 0.72) * halfHeight;
+      vertices.push(x, centerY + y, z);
+    }
+  }
+  for (let i = 0; i < sections.length - 1; i++) {
+    for (let j = 0; j < sides; j++) {
+      const a = i * sides + j, b = i * sides + (j + 1) % sides;
+      const c = a + sides, d = b + sides;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+  for (let j = 1; j < sides - 1; j++) {
+    const last = (sections.length - 1) * sides;
+    indices.push(0, j + 1, j, last, last + j, last + j + 1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 export class FormulaCarMesh {
   readonly root = new THREE.Group();
   readonly identity: CarIdentity;
@@ -86,19 +118,28 @@ export class FormulaCarMesh {
     add(new THREE.BoxGeometry(1.16, 0.24, 0.55), carbonMat, [0, 0.24, 1.98], [-0.28, 0, 0]);
 
     // Central monocoque tub
-    add(new THREE.BoxGeometry(0.68, 0.42, 2.35), bodyMat, [0, 0.40, -0.30]);
+    add(bodyLoft([
+      [-1.48, 0.23, 0.14, 0.34], [-1.05, 0.31, 0.19, 0.39],
+      [-0.45, 0.35, 0.22, 0.41], [0.35, 0.32, 0.21, 0.42],
+      [0.90, 0.24, 0.15, 0.40]
+    ]), bodyMat, [0, 0, 0]);
     // Tapered nose cone heading -Z
-    const noseGeo = new THREE.CylinderGeometry(0.11, 0.30, 1.65, 12);
-    noseGeo.rotateX(Math.PI / 2);
-    noseGeo.scale(1.12, 0.62, 1);
-    add(noseGeo, bodyMat, [0, 0.32, -2.02], [0.09, 0, 0]);
+    add(bodyLoft([
+      [-2.85, 0.08, 0.055, 0.24], [-2.58, 0.13, 0.08, 0.26],
+      [-2.05, 0.20, 0.12, 0.31], [-1.45, 0.25, 0.16, 0.35],
+      [-1.20, 0.27, 0.17, 0.37]
+    ]), bodyMat, [0, 0, 0]);
     // Nose accent stripe
     add(new THREE.BoxGeometry(0.18, 0.05, 1.6), accentMat, [0, 0.44, -1.78], [0.1, 0, 0]);
 
     // Sculpted sidepods & intakes
     for (const s of [-1, 1]) {
-      add(new THREE.BoxGeometry(0.46, 0.36, 1.78), bodyMat, [s * 0.56, 0.36, 0.18]);
-      add(new THREE.BoxGeometry(0.42, 0.10, 1.55), secondaryMat, [s * 0.58, 0.52, 0.24], [0.06, 0, 0]);
+      add(bodyLoft([
+        [-0.72, 0.19, 0.15, 0.38], [-0.38, 0.23, 0.19, 0.39],
+        [0.15, 0.21, 0.17, 0.37], [0.62, 0.16, 0.12, 0.32],
+        [1.08, 0.06, 0.07, 0.27]
+      ]), bodyMat, [s * 0.56, 0, 0]);
+      
       add(new THREE.BoxGeometry(0.40, 0.22, 0.08), carbonMat, [s * 0.56, 0.40, -0.71]);
       // Sidepod floor winglet
       add(new THREE.BoxGeometry(0.12, 0.08, 0.65), carbonMat, [s * 0.74, 0.19, -0.38]);
@@ -107,7 +148,11 @@ export class FormulaCarMesh {
     }
 
     // Engine cover, shark fin, and airbox / T-Cam pod
-    add(new THREE.BoxGeometry(0.50, 0.46, 1.48), bodyMat, [0, 0.64, 0.78], [-0.14, 0, 0]);
+    add(bodyLoft([
+      [0.08, 0.19, 0.23, 0.68], [0.36, 0.25, 0.28, 0.70],
+      [0.75, 0.24, 0.24, 0.64], [1.20, 0.17, 0.16, 0.54],
+      [1.65, 0.07, 0.08, 0.43]
+    ]), bodyMat, [0, 0, 0]);
     add(new THREE.BoxGeometry(0.04, 0.38, 1.28), secondaryMat, [0, 0.80, 1.05]);
     // Airbox roll hoop
     add(new THREE.BoxGeometry(0.32, 0.28, 0.48), secondaryMat, [0, 0.90, 0.28]);

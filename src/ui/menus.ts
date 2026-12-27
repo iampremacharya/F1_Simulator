@@ -255,11 +255,20 @@ export class MenuScreens {
     }).join('');
 
     const isRace = this.config.mode === 'race';
+    const circuit = CIRCUITS.find((c) => c.id === this.config.circuitId) ?? CIRCUITS[0];
+    const xs = circuit.controlPoints.map((p) => p.x);
+    const zs = circuit.controlPoints.map((p) => p.z);
+    const minX = Math.min(...xs), minZ = Math.min(...zs);
+    const width = Math.max(...xs) - minX, height = Math.max(...zs) - minZ;
+    const scale = Math.min(164 / width, 98 / height);
+    const mapPath = circuit.controlPoints.map((p, i) =>
+      `${i === 0 ? 'M' : 'L'} ${(14 + (p.x - minX) * scale).toFixed(1)} ${(14 + (p.z - minZ) * scale).toFixed(1)}`
+    ).join(' ') + ' Z';
     this.mainMenuEl.innerHTML = `
       <div class="menu-header">
         <div class="brand-mark">
           <div class="brand-title">APEX <span>GP</span></div>
-          <div class="brand-sub">Browser Formula Racing Simulator</div>
+          <div class="brand-sub">Grand Prix Racing Simulator</div>
         </div>
         <div style="display:flex;gap:0.5rem">
           <button type="button" class="btn btn-sm" data-act="lab">Collision Lab</button>
@@ -318,7 +327,18 @@ export class MenuScreens {
             <button type="button" class="btn btn-primary" data-act="start">Start Session</button>
           </div>
         </div>
-        <div></div>
+        <div class="circuit-brief">
+          <div class="brief-eyebrow"><span class="brief-dot"></span> Circuit briefing</div>
+          <div class="brief-content">
+            <div><div class="brief-title">${circuit.name}</div><div class="brief-country">${circuit.country}</div></div>
+            <svg class="brief-map" viewBox="0 0 192 126" aria-label="Circuit layout">
+              <path d="${mapPath}" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="10" stroke-linejoin="round"/>
+              <path d="${mapPath}" fill="none" stroke="#f2f5f9" stroke-width="3.5" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <p class="brief-description">${circuit.description}</p>
+          <div class="brief-stats"><span><strong>${circuit.turnCount}</strong> Turns</span><span><strong>${Math.round(circuit.targetLapSec)}s</strong> Target lap</span></div>
+        </div>
       </div>
 
       <div class="menu-footer">

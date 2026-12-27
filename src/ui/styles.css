@@ -869,3 +869,40 @@ body,
     width: 230px;
   }
 }
+
+/* Circuit briefing sits alongside the live vehicle showcase. */
+.menu-grid {
+  grid-template-columns: minmax(340px, 470px) minmax(0, 1fr);
+}
+.circuit-brief {
+  justify-self: end;
+  align-self: end;
+  width: min(340px, 100%);
+  padding: 1.15rem 1.25rem;
+  border: 1px solid rgba(255,255,255,.18);
+  border-top: 2px solid var(--accent-bright);
+  border-radius: 4px 4px 12px 12px;
+  background: rgba(10,15,23,.78);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 36px rgba(0,0,0,.3);
+}
+.brief-eyebrow, .brief-country, .brief-stats {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: .13em;
+  font-size: .67rem;
+  color: var(--text-dim);
+}
+.brief-eyebrow { display:flex; align-items:center; gap:.5rem; }
+.brief-dot { width:7px; height:7px; border-radius:50%; background:var(--accent-bright); box-shadow:0 0 12px var(--accent); }
+.brief-content { display:flex; align-items:center; justify-content:space-between; gap:.4rem; margin:.5rem 0; }
+.brief-title { font:700 1.45rem var(--font-display); line-height:1.15; }
+.brief-country { margin-top:.35rem; }
+.brief-map { width:96px; flex-shrink:0; }
+.brief-description { color:#c2cbd6; font-size:.78rem; line-height:1.5; }
+.brief-stats { display:flex; gap:1rem; border-top:1px solid var(--border-glass); margin-top:.8rem; padding-top:.7rem; }
+.brief-stats strong { color:var(--text-main); }
+@media (max-width: 760px), (max-height: 620px) {
+  .circuit-brief { display:none; }
+  .menu-grid { grid-template-columns:minmax(0, 470px); }
+}

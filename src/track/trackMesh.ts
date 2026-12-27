@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from './trackBuilder.ts';
+import { addCircuitScenery } from './circuitScenery.ts';
 
 export interface BuiltTrackVisuals {
   group: THREE.Group;
@@ -44,12 +45,6 @@ function makeAsphaltTexture(tint: string): THREE.CanvasTexture {
   ctx.fillStyle = 'rgba(242,245,250,0.92)';
   ctx.fillRect(14, 0, 12, 512);
   ctx.fillRect(486, 0, 12, 512);
-
-  // Subtle dashed center reference
-  ctx.fillStyle = 'rgba(220,226,235,0.12)';
-  for (let y = 0; y < 512; y += 64) {
-    ctx.fillRect(253, y, 6, 30);
-  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -152,24 +147,59 @@ function makeCheckerTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function makeSkyDome(topHex: string, bottomHex: string): { mesh: THREE.Mesh; texture: THREE.CanvasTexture } {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0.0, topHex);
-  g.addColorStop(0.55, bottomHex);
-  g.addColorStop(1.0, bottomHex);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 256);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-
-  const geo = new THREE.SphereGeometry(2400, 24, 16);
-  const mat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide, fog: false, depthWrite: false });
-  const mesh = new THREE.Mesh(geo, mat);
-  return { mesh, texture };
+function makeSkyDome(topHex: string, bottomHex: string, sunPosition: [number, number, number]): { mesh: THREE.Mesh; material: THREE.ShaderMaterial } {
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      zenith: { value: new THREE.Color(topHex) },
+      horizon: { value: new THREE.Color(bottomHex) },
+      sunDir: { value: new THREE.Vector3(...sunPosition).normalize() }
+    },
+    vertexShader: `
+      varying vec3 worldPos;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        worldPos = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: `
+      uniform vec3 zenith;
+      uniform vec3 horizon;
+      uniform vec3 sunDir;
+      varying vec3 worldPos;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f*f*(3.0-2.0*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                   mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for(int i=0;i<4;i++) { v += a*noise(p); p = p*2.03+vec2(17.1,9.2); a *= 0.5; }
+        return v;
+      }
+      void main() {
+        vec3 d = normalize(worldPos-cameraPosition);
+        float h = max(d.y,0.0);
+        vec3 col = mix(horizon, zenith, pow(clamp(h*1.65,0.0,1.0),0.65));
+        float sun = max(dot(d,sunDir),0.0);
+        col += vec3(1.0,0.76,0.46)*pow(sun,24.0)*0.22;
+        col += vec3(1.0,0.92,0.76)*smoothstep(0.9993,0.9998,sun)*1.8;
+        if(d.y > 0.025) {
+          vec2 uv = d.xz / max(d.y,0.055) * 1.4;
+          float cloud = smoothstep(0.49,0.75,fbm(uv));
+          cloud *= smoothstep(0.025,0.18,d.y)*0.58;
+          col = mix(col, mix(horizon,vec3(1.0),0.68),cloud);
+        }
+        gl_FragColor = vec4(col,1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  return { mesh: new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 20), material), material };
 }
 
 function buildRibbonGeometry(
@@ -246,9 +276,9 @@ export function buildTrackVisuals(track: BuiltTrack, shadows: boolean): BuiltTra
   const theme = track.def.theme;
 
   // Sky dome
-  const sky = makeSkyDome(theme.skyTop, theme.skyBottom);
+  const sky = makeSkyDome(theme.skyTop, theme.skyBottom, theme.sunPosition);
   group.add(sky.mesh);
-  disposables.push(sky.mesh.geometry, sky.mesh.material as THREE.Material, sky.texture);
+  disposables.push(sky.mesh.geometry, sky.material);
 
   // Textures
   const asphaltTex = makeAsphaltTexture(theme.asphaltTint);
@@ -523,32 +553,15 @@ export function buildTrackVisuals(track: BuiltTrack, shadows: boolean): BuiltTra
   }
   group.add(gantryGroup);
 
-  // Main straight grandstands & pit garages
+  // Circuit architecture and spectators
+  const disposeScenery = addCircuitScenery(group, track, shadows);
+  disposables.push({ dispose: disposeScenery });
   const pitSide = track.def.pitLaneSide ?? 1;
   const standMat = new THREE.MeshStandardMaterial({ color: '#cfd6df', roughness: 0.72, metalness: 0.12 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: '#1e2634', roughness: 0.55, metalness: 0.35 });
   const glassMat = new THREE.MeshStandardMaterial({ color: '#385c82', roughness: 0.2, metalness: 0.7 });
-  const standGeo = new THREE.BoxGeometry(16, 12, 58);
-  const roofGeo = new THREE.BoxGeometry(21, 1.1, 62);
   const garageGeo = new THREE.BoxGeometry(12, 6.2, 16);
   const doorGeo = new THREE.BoxGeometry(0.35, 3.8, 11);
-  disposables.push(standMat, roofMat, glassMat, standGeo, roofGeo, garageGeo, doorGeo);
-
-  for (const offsetT of [0.96, 0.02]) {
-    const gs = track.sampleAtT(offsetT);
-    const standYaw = Math.atan2(-gs.tangent.x, -gs.tangent.z);
-    // Grandstand opposite pit lane
-    const standPos = gs.pos.clone().addScaledVector(gs.right, -pitSide * (gs.halfWidth + 24));
-    const stand = new THREE.Mesh(standGeo, standMat);
-    stand.position.set(standPos.x, standPos.y + 5.6, standPos.z);
-    stand.rotation.y = standYaw;
-    stand.castShadow = shadows;
-    stand.receiveShadow = shadows;
-    const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.set(standPos.x, standPos.y + 12.2, standPos.z);
-    roof.rotation.y = standYaw;
-    group.add(stand, roof);
-  }
+  disposables.push(standMat, glassMat, garageGeo, doorGeo);
 
   // Pit garage complex on pit lane side
   for (let i = 0; i < 6; i++) {
@@ -647,3 +660,4 @@ export function buildTrackVisuals(track: BuiltTrack, shadows: boolean): BuiltTra
     }
   };
 }
+
