@@ -906,3 +906,32 @@ body,
   .circuit-brief { display:none; }
   .menu-grid { grid-template-columns:minmax(0, 470px); }
 }
+
+.hybrid-readout, .tire-readout {
+  display:flex;
+  align-items:center;
+  gap:.45rem;
+  font:600 .62rem var(--font-mono);
+  color:var(--text-dim);
+  margin-top:.5rem;
+}
+.hybrid-readout strong { color:var(--text-main); }
+.hybrid-track { flex:1; height:5px; background:rgba(255,255,255,.12); border-radius:4px; overflow:hidden; }
+.hybrid-track > div { height:100%; background:#38bdf8; transition:width .15s linear; }
+.tire-readout strong { flex:1; text-align:center; }
+
+.flow-viewer {
+  position:absolute;
+  left:1.2rem;
+  top:12rem;
+  width:min(360px, 85vw);
+  padding:1rem;
+  background:rgba(9,14,22,.92);
+  border:1px solid var(--border-glass);
+  border-radius:8px;
+  color:var(--text-dim);
+  font: .72rem var(--font-mono);
+}
+.flow-title { color:var(--text-main); font:700 1rem var(--font-display); margin-bottom:.6rem; }
+.flow-viewer canvas { width:100%; image-rendering:pixelated; border-radius:4px; }
+.flow-viewer p { margin:.5rem 0; }

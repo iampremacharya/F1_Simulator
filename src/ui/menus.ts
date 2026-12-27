@@ -20,6 +20,7 @@ export interface MenuCallbacks {
   onReturnToMenu: () => void;
   onSettingsChange: (settings: UserSettings) => void;
   onCaptureKey: (action: keyof KeyBindings, onDone: () => void) => void;
+  onExportTelemetry: () => void;
   onRunCollisionLab: () => Promise<CollisionTestResult[]>;
 }
 
@@ -169,11 +170,13 @@ export class MenuScreens {
           </tbody>
         </table>
         <div style="display:flex;gap:0.6rem;justify-content:flex-end;margin-top:1.25rem">
+          <button type="button" class="btn" data-act="export">Export CSV</button>
           <button type="button" class="btn" data-act="menu">Main Menu</button>
           <button type="button" class="btn btn-primary" data-act="restart">Drive Again</button>
         </div>
       </div>
     `;
+    this.resultsEl.querySelector('[data-act="export"]')?.addEventListener('click', () => this.cb.onExportTelemetry());
     this.resultsEl.querySelector('[data-act="menu"]')?.addEventListener('click', () => {
       this.resultsEl.classList.add('hidden');
       this.cb.onReturnToMenu();
@@ -486,6 +489,7 @@ export class MenuScreens {
           </div>
         </div>
         <div class="toggle-grid">
+          <button type="button" class="chip ${s.rayMarchedReflections ? 'on' : ''}" data-toggle="rayMarchedReflections">Ray-marched reflections ${s.rayMarchedReflections ? 'ON' : 'OFF'}</button>
           <button type="button" class="chip ${s.shadows ? 'on' : ''}" data-toggle="shadows">Shadows ${s.shadows ? 'ON' : 'OFF'}</button>
           <button type="button" class="chip ${s.showMinimap ? 'on' : ''}" data-toggle="showMinimap">Track Minimap ${s.showMinimap ? 'ON' : 'OFF'}</button>
           <button type="button" class="chip ${s.showTelemetry ? 'on' : ''}" data-toggle="showTelemetry">Telemetry HUD ${s.showTelemetry ? 'ON' : 'OFF'}</button>
@@ -557,7 +561,7 @@ export class MenuScreens {
 
     this.settingsEl.querySelectorAll('[data-toggle]').forEach((el) => {
       el.addEventListener('click', () => {
-        const k = el.getAttribute('data-toggle') as 'shadows' | 'showMinimap' | 'showTelemetry' | 'muted';
+        const k = el.getAttribute('data-toggle') as 'rayMarchedReflections' | 'shadows' | 'showMinimap' | 'showTelemetry' | 'muted';
         this.settings = { ...this.settings, [k]: !this.settings[k] };
         this.cb.onSettingsChange(this.settings);
         this.renderSettings();

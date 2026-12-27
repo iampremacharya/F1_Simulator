@@ -13,6 +13,10 @@ import { SURFACE_PROPERTIES } from '../track/surfaceTypes.ts';
 import { DEFAULT_CAR_SPEC, type CarSpec } from './carSpec.ts';
 import { computeTireForces } from './tireModel.ts';
 import {
+  createHybridState, createTireThermalState, differentialTransfer, groundEffectMap,
+  stepHybrid, stepTireThermal, tireThermalGrip
+} from './thermalSystems.ts';
+import {
   createPowertrainState,
   requestShiftDown,
   requestShiftUp,
@@ -39,6 +43,7 @@ interface InternalWheel {
   skidIntensity: number;
   locked: boolean;
   brakeTemp: number;
+  thermal: ReturnType<typeof createTireThermalState>;
   worldContact: THREE.Vector3;
   worldHub: THREE.Vector3;
 }
@@ -82,6 +87,7 @@ export class VehiclePhysics {
   readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider;
   readonly powertrain: PowertrainState;
+  private hybrid = createHybridState();
   readonly wheels: [InternalWheel, InternalWheel, InternalWheel, InternalWheel];
 
   private prevPosition = new THREE.Vector3();
@@ -168,6 +174,7 @@ export class VehiclePhysics {
       skidIntensity: 0,
       locked: false,
       brakeTemp: 0,
+      thermal: createTireThermalState(),
       worldContact: new THREE.Vector3(),
       worldHub: new THREE.Vector3()
     };
@@ -194,6 +201,7 @@ export class VehiclePhysics {
     this.lastImpactSpeed = 0;
     this.lastImpactTime = -10;
 
+    this.hybrid = createHybridState();
     this.powertrain.gear = 1;
     this.powertrain.rpm = this.spec.idleRpm;
     this.powertrain.shiftCooldownSec = 0;
@@ -211,6 +219,7 @@ export class VehiclePhysics {
       w.skidIntensity = 0;
       w.locked = false;
       w.brakeTemp = 0;
+      w.thermal = createTireThermalState();
     }
   }
 
@@ -340,10 +349,20 @@ export class VehiclePhysics {
 
     const dynamicPressure = 0.5 * this.spec.airDensityKgM3 * speedMs * speedMs;
     const drsActive = this.lastMeta.drsAvailable && throttleCmd > 0.85 && Math.abs(this.currentSteerAngle) < 0.05;
-    const effCdA = this.spec.dragAreaCdA * (drsActive ? 1 - this.spec.drsDragReduction : 1);
+    // Infer underfloor clearance from the previous suspension compression.
+    // The chassis origin is at the nominal floor datum, with a 0.09 m floor offset.
+    const clearance = (i: number) => this.wheels[i].grounded
+      ? clamp(this.spec.suspensionRestLengthM + this.wheels[i].radius - this.mountY
+        - this.wheels[i].compression + 0.09, 0, 0.5)
+      : 0.5;
+    const aero = groundEffectMap(
+      (clearance(0) + clearance(1)) * 0.5,
+      (clearance(2) + clearance(3)) * 0.5
+    );
+    const effCdA = this.spec.dragAreaCdA * aero.dragScale * (drsActive ? 1 - this.spec.drsDragReduction : 1);
     const dragMag = dynamicPressure * effCdA;
-    const frontDownforce = dynamicPressure * this.spec.frontDownforceClA * (drsActive ? 0.92 : 1.0);
-    const rearDownforce = dynamicPressure * this.spec.rearDownforceClA * (drsActive ? 0.82 : 1.0);
+    const frontDownforce = dynamicPressure * this.spec.frontDownforceClA * aero.frontScale * (drsActive ? 0.92 : 1.0);
+    const rearDownforce = dynamicPressure * this.spec.rearDownforceClA * aero.rearScale * (drsActive ? 0.82 : 1.0);
     this.dragN = dragMag;
     this.downforceN = frontDownforce + rearDownforce;
 
@@ -485,9 +504,12 @@ export class VehiclePhysics {
     const wheelSubSteps = 4;
     const subDt = dt / wheelSubSteps;
 
-    // Gentle LSD locking torque split between rear wheels
-    const rearOmegaDiff = this.wheels[2].omega - this.wheels[3].omega;
-    const lsdTorque = clamp(rearOmegaDiff * 240, -650, 650);
+    const hybridOut = stepHybrid(this.hybrid, dt,
+      this.powertrain.shiftCooldownSec > 0 || options.holdOnGrid ? 0 : throttleCmd,
+      options.holdOnGrid || !this.wheels[2].grounded || !this.wheels[3].grounded ? 0 : brakeCmd,
+      rearAvgOmega, Math.max(0, forwardSpeedMs));
+    const axleTorque = ptOut.driveTorqueTotalNm + hybridOut.driveTorqueNm;
+    const lsdTorque = differentialTransfer(this.wheels[2].omega, this.wheels[3].omega, axleTorque);
 
     for (let i = 0; i < 4; i++) {
       const w = this.wheels[i];
@@ -516,6 +538,8 @@ export class VehiclePhysics {
         this.spec.maxBrakeTorqueNm *
         (w.isFront ? this.spec.brakeBiasFront * 0.5 : (1 - this.spec.brakeBiasFront) * 0.5);
 
+      // Regeneration replaces part of rear hydraulic braking.
+      if (!w.isFront && w.grounded) brakeTorque = Math.max(0, brakeTorque - hybridOut.regenTorqueNm * 0.5);
       if (!w.isFront && handbrakeCmd > 0.05) {
         brakeTorque += handbrakeCmd * this.spec.handbrakeTorqueNm;
       }
@@ -523,7 +547,7 @@ export class VehiclePhysics {
       // Base drive torque (rear wheels only)
       let driveTorque = 0;
       if (!w.isFront) {
-        driveTorque = ptOut.driveTorqueTotalNm * 0.5 + (i === 2 ? -lsdTorque : lsdTorque);
+        driveTorque = axleTorque * 0.5 + (i === 2 ? -lsdTorque : lsdTorque);
         if (options.tractionControl && throttleCmd > 0.15 && w.grounded) {
           // Proportional traction control targeting peak grip slip ratio (~0.11)
           const peakGripTorque = Math.max(0, w.normalLoad) * 1.85 * w.radius;
@@ -565,7 +589,8 @@ export class VehiclePhysics {
             wheelRadiusM: w.radius,
             surfaceGrip: surf.gripMultiplier,
             isFront: w.isFront,
-            locked: w.locked
+            locked: w.locked,
+            thermalGrip: tireThermalGrip(w.thermal)
           },
           this.spec
         );
@@ -605,6 +630,9 @@ export class VehiclePhysics {
       w.slipAngle = lastTireOut.slipAngle;
       w.skidIntensity = lastTireOut.skidIntensity;
       w.spinAngle += w.omega * dt;
+      const slipPower = Math.abs(avgFx * (w.omega * w.radius - vWheelFwd))
+        + Math.abs(avgFy * vWheelRight);
+      stepTireThermal(w.thermal, dt, slipPower, speedMs, w.grounded);
 
       // Brake disc glow temperature (0..1)
       const heatRate = activeBrake * clamp(speedMs / 65, 0, 1) * 1.8;
@@ -720,6 +748,9 @@ export class VehiclePhysics {
       skidIntensity: w.skidIntensity,
       locked: w.locked,
       brakeTemp: w.brakeTemp,
+      treadTempC: w.thermal.treadC,
+      carcassTempC: w.thermal.carcassC,
+      tireWear: w.thermal.wear,
       worldContact: { x: w.worldContact.x, y: w.worldContact.y, z: w.worldContact.z },
       worldHub: { x: w.worldHub.x, y: w.worldHub.y, z: w.worldHub.z }
     })) as [WheelTelemetry, WheelTelemetry, WheelTelemetry, WheelTelemetry];
@@ -739,6 +770,9 @@ export class VehiclePhysics {
       throttle: this.lastInput.throttle,
       brake: this.lastInput.brake,
       steerAngle: this.currentSteerAngle,
+      hybridEnergyJ: this.hybrid.energyJ,
+      hybridDeployW: this.hybrid.deployedW,
+      hybridRecoveryW: this.hybrid.recoveredW,
       downforceN: this.downforceN,
       dragN: this.dragN,
       lateralG: this.lateralG,

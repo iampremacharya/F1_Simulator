@@ -58,6 +58,7 @@ export interface UserSettings {
   abs: boolean;
   tractionControl: boolean;
   graphicsQuality: GraphicsQuality;
+  rayMarchedReflections: boolean;
   pixelRatioCap: number;
   shadows: boolean;
   masterVolume: number;   // 0..1
@@ -99,6 +100,9 @@ export interface WheelTelemetry {
   skidIntensity: number;    // 0..1
   locked: boolean;
   brakeTemp: number;        // normalized 0..1 for glow
+  treadTempC: number;
+  carcassTempC: number;
+  tireWear: number;
   worldContact: Vec3;
   worldHub: Vec3;
 }
@@ -118,6 +122,9 @@ export interface VehicleTelemetry {
   throttle: number;
   brake: number;
   steerAngle: number;
+  hybridEnergyJ: number;
+  hybridDeployW: number;
+  hybridRecoveryW: number;
   downforceN: number;
   dragN: number;
   lateralG: number;

@@ -10,6 +10,7 @@ export interface TireInput {
   surfaceGrip: number;
   isFront: boolean;
   locked: boolean;
+  thermalGrip?: number;
 }
 
 export interface TireOutput {
@@ -38,7 +39,7 @@ export function computeTireForces(input: TireInput, spec: CarSpec): TireOutput {
   const baseMu = input.isFront ? spec.frontPeakMu : spec.rearPeakMu;
   const loadRatio = fz / spec.loadSensitivityRefN;
   const loadPenalty = clamp(spec.loadSensitivityFactor * (loadRatio - 1), -0.14, 0.22);
-  const effectiveMu = Math.max(0.25, (baseMu - loadPenalty) * input.surfaceGrip);
+  const effectiveMu = Math.max(0.25, (baseMu - loadPenalty) * input.surfaceGrip * (input.thermalGrip ?? 1));
 
   const maxForce = fz * effectiveMu;
   const vTire = input.omega * input.wheelRadiusM;
@@ -110,7 +111,9 @@ function tireCurve(x: number, plateau: number): number {
   const s = Math.sign(x);
   const ax = Math.abs(x);
   // Peaks around ax ≈ 2.2, smoothly tapers toward `plateau` at high slip
-  const peak = Math.sin(1.42 * Math.atan(0.72 * ax));
+  const bx = 0.72 * ax;
+  const curvature = 0.12;
+  const peak = Math.sin(1.42 * Math.atan(bx - curvature * (bx - Math.atan(bx))));
   const tailBlend = clamp((ax - 3.0) / 5.0, 0, 1);
   const mag = peak * (1 - tailBlend) + plateau * tailBlend;
   return s * clamp(mag, 0, 1);

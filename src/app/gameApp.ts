@@ -1,15 +1,18 @@
 import * as THREE from 'three';
+import { ReflectionRenderer } from './reflections.ts';
 import type {
   CarIdentity,
   StandingEntry,
   UserSettings
 } from '../core/types.ts';
 import { FixedTimestepLoop } from '../core/fixedLoop.ts';
+import { TelemetryRecorder } from '../core/telemetryRecorder.ts';
 import { formatDelta, formatLapTime } from '../core/math.ts';
 import { loadBestLap, loadSettings, saveBestLap, saveSettings } from '../core/storage.ts';
 import { ensureRapierInitialized, PhysicsWorld } from '../physics/physicsWorld.ts';
 import { runCollisionLaboratory } from '../physics/collisionLab.ts';
 import { DEFAULT_CAR_SPEC } from '../vehicle/carSpec.ts';
+import { measuredAero } from '../vehicle/measuredAero.ts';
 import { VehiclePhysics } from '../vehicle/vehiclePhysics.ts';
 import { FormulaCarMesh } from '../vehicle/carMesh.ts';
 import { BuiltTrack } from '../track/trackBuilder.ts';
@@ -108,6 +111,8 @@ interface RacerEntity {
   ai: AiDriver | null;
 }
 
+const ACTIVE_CAR_SPEC = { ...DEFAULT_CAR_SPEC, ...measuredAero };
+
 const _interpPos = new THREE.Vector3();
 const _interpQuat = new THREE.Quaternion();
 
@@ -115,6 +120,7 @@ export class GameApp {
   private readonly canvas: HTMLCanvasElement;
   private readonly uiRoot: HTMLElement;
   private renderer!: THREE.WebGLRenderer;
+  private reflections: ReflectionRenderer | null = null;
   private scene!: THREE.Scene;
   private sunLight!: THREE.DirectionalLight;
   private hemiLight!: THREE.HemisphereLight;
@@ -124,6 +130,7 @@ export class GameApp {
   private session = new SessionManager();
   private ui!: UiManager;
   private settings: UserSettings = loadSettings();
+  private recorder = new TelemetryRecorder();
   private fixedLoop = new FixedTimestepLoop({ fixedStepSec: 1 / 120, maxFrameDtSec: 0.1, maxSubSteps: 12 });
 
   private physicsWorld: PhysicsWorld | null = null;
@@ -195,6 +202,8 @@ export class GameApp {
     this.scene.add(this.sunLight.target);
 
     this.cameraManager = new CameraManager(window.innerWidth / Math.max(1, window.innerHeight));
+    this.reflections = new ReflectionRenderer(this.renderer, this.scene, this.cameraManager.camera);
+    this.reflections.setEnabled(this.settings.rayMarchedReflections);
     this.audio.applySettings(this.settings);
 
     this.input = new InputManager(
@@ -260,6 +269,7 @@ export class GameApp {
             onDone();
           });
         },
+        onExportTelemetry: () => this.recorder.download(this.currentCircuitId),
         onRunCollisionLab: () => runCollisionLaboratory()
       }
     );
@@ -290,6 +300,7 @@ export class GameApp {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.shadowMap.enabled = this.settings.shadows;
+    this.reflections?.resize();
     if (this.sunLight) {
       this.sunLight.castShadow = this.settings.shadows;
       const sz =
@@ -310,6 +321,7 @@ export class GameApp {
     this.settings = s;
     saveSettings(s);
     this.applyRendererQuality();
+    this.reflections?.setEnabled(s.rayMarchedReflections);
     this.audio.applySettings(s);
     this.input.updateSettings(s.keyBindings, s.gamepadDeadzone, s.steeringSensitivity);
     this.ui.menus.syncState(this.session.config, this.settings);
@@ -368,7 +380,7 @@ export class GameApp {
         spawn.position,
         spawn.rotation,
         identity.isPlayer,
-        DEFAULT_CAR_SPEC
+        ACTIVE_CAR_SPEC
       );
       const mesh = new FormulaCarMesh(identity, DEFAULT_CAR_SPEC, this.settings.shadows);
       this.scene.add(mesh.root);
@@ -407,6 +419,7 @@ export class GameApp {
 
     this.ui.hud.setTrack(this.track);
     this.cameraManager.snapNextFrame();
+    this.recorder.reset();
     this.fixedLoop.reset();
     this.simTimeSec = 0;
   }
@@ -601,14 +614,14 @@ export class GameApp {
         );
       }
       this.audio.update(player.physics.getTelemetry(), rawDt, false, this.simTimeSec);
-      this.renderer.render(this.scene, this.cameraManager.camera);
+      this.reflections?.render();
       return;
     }
 
     // Paused: render static scene, silence audio, zero physics stepping
     if (phase === 'paused') {
       this.audio.update(player.physics.getTelemetry(), rawDt, false, this.simTimeSec);
-      this.renderer.render(this.scene, this.cameraManager.camera);
+      this.reflections?.render();
       return;
     }
 
@@ -728,6 +741,8 @@ export class GameApp {
       }
 
       this.physicsWorld.step(stepDt);
+      const player = this.racers.find(r => r.identity.isPlayer);
+      if (allowDrive && player && this.recorder.isDue(this.simTimeSec)) this.recorder.record(this.simTimeSec, player.physics.getTelemetry());
       this.simTimeSec += stepDt;
     });
 
@@ -785,7 +800,7 @@ export class GameApp {
       });
     }
 
-    this.renderer.render(this.scene, this.cameraManager.camera);
+    this.reflections?.render();
   };
 
   dispose(): void {
@@ -800,6 +815,7 @@ export class GameApp {
     this.input.dispose();
     this.audio.dispose();
     this.ui.dispose();
+    this.reflections?.dispose();
     this.renderer.dispose();
   }
 }

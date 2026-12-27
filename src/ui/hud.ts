@@ -1,3 +1,4 @@
+import { FlowViewer } from './flowViewer.ts';
 import { formatDelta, formatLapTime } from '../core/math.ts';
 import type {
   CameraMode,
@@ -19,6 +20,7 @@ export interface HudCallbacks {
 
 export class RacingHud {
   readonly element: HTMLDivElement;
+  private readonly flow = new FlowViewer();
 
   private readonly lapBadgeEl: HTMLElement;
   private readonly modeBadgeEl: HTMLElement;
@@ -97,6 +99,7 @@ export class RacingHud {
         <div class="hud-meta-bar">
           <span class="meta-pill" data-el="fps">-- FPS</span>
           <button type="button" class="meta-pill" data-el="mute-btn">SFX ON</button>
+          <button type="button" class="meta-pill" data-el="flow-btn">FLOW</button>
           <button type="button" class="meta-pill" data-el="cam-btn">[C] T-CAM</button>
         </div>
         <div class="minimap-box" data-el="minimap-box">
@@ -126,6 +129,16 @@ export class RacingHud {
           <div class="pedal-bars" style="margin-top:0.52rem">
             <div class="bar-row"><span>THR</span><div class="bar-track"><div class="bar-fill-thr" data-el="thr-bar" style="width:0%"></div></div></div>
             <div class="bar-row"><span>BRK</span><div class="bar-track"><div class="bar-fill-brk" data-el="brk-bar" style="width:0%"></div></div></div>
+          </div>
+          <div class="hybrid-readout">
+            <span>ERS <strong data-el="ers-charge">50%</strong></span>
+            <div class="hybrid-track"><div data-el="ers-bar"></div></div>
+            <span data-el="ers-power">STANDBY</span>
+          </div>
+          <div class="tire-readout">
+            <span>TYRE °C</span>
+            <strong data-el="tyre-fl">92</strong><strong data-el="tyre-fr">92</strong>
+            <strong data-el="tyre-rl">92</strong><strong data-el="tyre-rr">92</strong>
           </div>
           <div class="tel-flags">
             <span class="flag-chip" data-el="chip-drs">DRS</span>
@@ -179,6 +192,8 @@ export class RacingHud {
       this.rpmLeds.push(led);
     }
 
+    this.element.append(this.flow.element);
+    q('flow-btn').addEventListener('click', () => this.flow.toggle());
     this.cameraBtnEl.addEventListener('click', () => callbacks.onCycleCamera());
     this.muteBtnEl.addEventListener('click', () => callbacks.onToggleMute());
     q('reset-btn').addEventListener('click', () => callbacks.onResetCar());
@@ -187,6 +202,7 @@ export class RacingHud {
 
   setVisible(visible: boolean): void {
     this.element.classList.toggle('hidden', !visible);
+    if (!visible) this.flow.close();
   }
 
   setTrack(track: BuiltTrack): void {
@@ -250,6 +266,7 @@ export class RacingHud {
     }
 
     const { tel, timing, mode, countdown } = params;
+    this.flow.update(params.dt, tel.speedMs);
 
     // Timing block
     this.lapBadgeEl.textContent =
@@ -336,6 +353,20 @@ export class RacingHud {
     // Telemetry pod
     this.telemetryPodEl.classList.toggle('hidden', !params.showTelemetry);
     if (params.showTelemetry) {
+      const charge = Math.round(tel.hybridEnergyJ / 4e6 * 100);
+      this.element.querySelector('[data-el="ers-charge"]')!.textContent = `${charge}%`;
+      (this.element.querySelector('[data-el="ers-bar"]') as HTMLElement).style.width = `${charge}%`;
+      this.element.querySelector('[data-el="ers-power"]')!.textContent =
+        tel.hybridRecoveryW > 1000 ? `REGEN ${Math.round(tel.hybridRecoveryW / 1000)} kW` :
+        tel.hybridDeployW > 1000 ? `DEPLOY ${Math.round(tel.hybridDeployW / 1000)} kW` : 'STANDBY';
+      const tireIds = ['fl', 'fr', 'rl', 'rr'];
+      for (let i = 0; i < 4; i++) {
+        const el = this.element.querySelector(`[data-el="tyre-${tireIds[i]}"]`)! as HTMLElement;
+        const temp = tel.wheels[i].treadTempC;
+        el.textContent = `${Math.round(temp)}`;
+        el.style.color = temp > 115 ? '#fb7185' : temp < 65 ? '#7dd3fc' : '#86efac';
+        el.title = `${tireIds[i].toUpperCase()} · wear ${Math.round(tel.wheels[i].tireWear * 100)}%`;
+      }
       this.speedEl.textContent = `${Math.round(tel.speedKmh)}`;
       this.gearEl.textContent = tel.gear === -1 ? 'R' : tel.gear === 0 ? 'N' : `${tel.gear}`;
       this.rpmTextEl.textContent = `${Math.round(tel.rpm)}`;

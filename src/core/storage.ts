@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   abs: true,
   tractionControl: true,
   graphicsQuality: 'high',
+  rayMarchedReflections: false,
   pixelRatioCap: 2,
   shadows: true,
   masterVolume: 0.72,
