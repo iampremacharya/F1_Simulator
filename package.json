@@ -1,0 +1,25 @@
+{
+  "name": "apex-gp",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "APEX GP — Browser-only Formula racing simulator built with Three.js, Rapier 3D, TypeScript, and Vite.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.14.0",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vitest": "^3.0.5"
+  }
+}
