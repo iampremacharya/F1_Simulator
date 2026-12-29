@@ -88,7 +88,7 @@ export const DEFAULT_CAR_SPEC: CarSpec = {
   massKg: 798,
   cgHeightM: 0.30,
   // Estimated from an 800 kg, 5.2 m × 2.0 m chassis with concentrated low mass.
-  chassisInertiaKgM2: { x: 650, y: 1700, z: 1650 },
+  chassisInertiaKgM2: { x: 1380, y: 1620, z: 390 },
   chassisLengthM: 5.2,
   chassisWidthM: 2.0,
   chassisHeightM: 0.96,
@@ -168,7 +168,7 @@ export const DEFAULT_CAR_SPEC: CarSpec = {
     [7]: 1.09,
     [8]: 1.00
   },
-  peakTorqueNm: 330,
+  peakTorqueNm: 370,
   engineBrakeTorqueNm: 145,
 
   // Pit lane limit: 80 km/h

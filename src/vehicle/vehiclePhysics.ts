@@ -522,7 +522,7 @@ export class VehiclePhysics {
       rearAvgOmega, Math.max(0, forwardSpeedMs), options.trackProgress ?? 0,
       (this.spec.gearRatios[this.powertrain.gear] ?? 0) * this.spec.finalDriveRatio,
       this.overtakeActive);
-    const axleTorque = ptOut.driveTorqueTotalNm + hybridOut.driveTorqueNm;
+    const axleTorque = ptOut.driveTorqueTotalNm + hybridOut.driveTorqueNm - hybridOut.regenTorqueNm;
     const lsdTorque = differentialTransfer(this.wheels[2].omega, this.wheels[3].omega, axleTorque);
 
     for (let i = 0; i < 4; i++) {
@@ -553,7 +553,7 @@ export class VehiclePhysics {
         (w.isFront ? this.spec.brakeBiasFront * 0.5 : (1 - this.spec.brakeBiasFront) * 0.5);
 
       // Regeneration replaces part of rear hydraulic braking.
-      if (!w.isFront && w.grounded) brakeTorque = Math.max(0, brakeTorque - hybridOut.regenTorqueNm * 0.5);
+      if (!w.isFront && w.grounded) brakeTorque = Math.max(0, brakeTorque - Math.abs(hybridOut.regenTorqueNm) * 0.5);
       if (!w.isFront && handbrakeCmd > 0.05) {
         brakeTorque += handbrakeCmd * this.spec.handbrakeTorqueNm;
       }

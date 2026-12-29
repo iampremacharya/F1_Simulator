@@ -676,8 +676,12 @@ export class GameApp {
           overtakeEligible = proximity;
         }
         if (r.identity.isPlayer) lookBack = inp.lookBack;
+        const physicsInput = r.ai && proj.sample.drsZone && Math.abs(inp.steer) < 0.05
+          && inp.throttle > 0.2 && tel.forwardSpeedMs > 30
+          ? { ...inp, straightMode: true }
+          : inp;
 
-        r.physics.step(this.physicsWorld, inp, stepDt, {
+        r.physics.step(this.physicsWorld, physicsInput, stepDt, {
           transmission: r.ai ? 'auto' : this.session.config.transmission,
           abs: r.ai ? true : this.session.config.abs,
           tractionControl: r.ai ? true : this.session.config.tractionControl,

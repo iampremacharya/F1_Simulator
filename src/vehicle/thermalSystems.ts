@@ -86,7 +86,7 @@ export function stepHybrid(
   state.rechargeThisLapJ += recovery * efficiency * dt;
   state.deployedW = deploy;
   state.recoveredW = recovery;
-  return { driveTorqueNm: deploy / usable * Math.sign(rearOmega), regenTorqueNm: recovery / usable };
+  return { driveTorqueNm: deploy / usable * Math.sign(rearOmega), regenTorqueNm: recovery / usable * Math.sign(rearOmega) };
 }
 
 export interface GroundEffect {

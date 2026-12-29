@@ -154,8 +154,8 @@ export class PhysicsWorld {
 
     const collider = this.world.createCollider(colliderDesc, body);
 
-    // Explicit Formula car mass, low CG (0.30 m), and realistic principal inertias
-    // Body X is roll, Y is yaw and Z is pitch in kg*m².
+    // Explicit mass and principal inertias. Body X is pitch, Y yaw and Z roll.
+    // Estimates follow the 5.2 m x 2.0 m chassis dimensions and low CG.
     body.setAdditionalMassProperties(
       spec.massKg,
       { x: 0, y: spec.cgHeightM, z: 0 },

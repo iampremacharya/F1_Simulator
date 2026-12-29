@@ -26,6 +26,24 @@ describe('Reduced-order vehicle systems', () => {
     expect(state.energyJ).toBeLessThanOrEqual(HYBRID_CAPACITY_J);
     expect(state.energyJ).toBeGreaterThan(0);
   });
+  it('applies the ERS speed-power cap, start gate and direction-correct regeneration', () => {
+    const state = createHybridState();
+    stepHybrid(state, 0.01, 1, 0, 150, 0, 0.1, 18);
+    expect(state.deployedW).toBe(0);
+    expect(state.startGateCleared).toBe(false);
+
+    stepHybrid(state, 0.01, 1, 0, 150, 50 / 3.6, 0.1, 18);
+    expect(state.startGateCleared).toBe(true);
+    expect(state.deployedW).toBeCloseTo(350000, -3);
+    expect(state.deployedW).toBeLessThanOrEqual(350000);
+
+    const reverse = createHybridState();
+    reverse.startGateCleared = true;
+    const recovered = stepHybrid(reverse, 0.01, 0, 1, -150, 70 / 3.6, 0.1, 18);
+    expect(reverse.recoveredW).toBeGreaterThan(0);
+    expect(recovered.regenTorqueNm).toBeLessThan(0);
+    expect(-recovered.regenTorqueNm * Math.sign(-150)).toBeLessThan(0);
+  });
   it('reduces floor suction at excessive or insufficient clearance', () => {
     const nominal = groundEffectMap(0.085, 0.085);
     expect(groundEffectMap(0.025, 0.025).frontScale).toBeLessThan(nominal.frontScale);

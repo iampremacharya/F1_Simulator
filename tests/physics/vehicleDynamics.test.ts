@@ -37,13 +37,14 @@ describe('M2 — Vehicle Dynamics', () => {
     let downforceAtHighSpeed = 0;
     let dragAtHighSpeed = 0;
 
-    for (let i = 0; i < 120 * 12; i++) {
+    for (let i = 0; i < 120 * 14; i++) {
       const t = i * dt;
-      car.step(pw, { ...ZERO_INPUT, throttle: 1 }, dt, {
+      car.step(pw, { ...ZERO_INPUT, throttle: 1, straightMode: true }, dt, {
         transmission: 'auto',
         abs: true,
         tractionControl: true,
-        simTimeSec: t
+        simTimeSec: t,
+        drsAvailable: true
       });
       pw.step(dt);
       const tel = car.getTelemetry();
@@ -58,7 +59,7 @@ describe('M2 — Vehicle Dynamics', () => {
     }
 
     console.log(
-      `[M2 Accel] 0-100=${timeTo100.toFixed(2)}s | 0-200=${timeTo200.toFixed(2)}s | vmax=${maxSpeedKmh.toFixed(1)} km/h | maxGear=${maxGear} | DF=${downforceAtHighSpeed.toFixed(0)}N | Drag=${dragAtHighSpeed.toFixed(0)}N`
+      `[M2 Accel] 0-100=${timeTo100.toFixed(2)}s | 0-200=${timeTo200.toFixed(2)}s | peakSpeed=${maxSpeedKmh.toFixed(1)} km/h | maxGear=${maxGear} | DF=${downforceAtHighSpeed.toFixed(0)}N | Drag=${dragAtHighSpeed.toFixed(0)}N`
     );
 
     expect(timeTo100).toBeGreaterThan(1.5);

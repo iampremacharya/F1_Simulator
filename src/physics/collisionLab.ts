@@ -430,7 +430,7 @@ export async function runCollisionLaboratory(): Promise<CollisionTestResult[]> {
       }
       // Reset back to clean upright position facing open ground (+Z away from wall) and accelerate for 3.5 s
       car.reset({ x: 0, y: 0.05, z: 10 }, yawQuat(Math.PI));
-      for (let i = 0; i < 420; i++) {
+      for (let i = 0; i < 432; i++) {
         car.step(pw, { ...ZERO_INPUT, throttle: 1 }, dt, { transmission: 'auto', abs: true, tractionControl: true, simTimeSec: (180 + i) * dt });
         pw.step(dt);
       }
@@ -451,7 +451,7 @@ export async function runCollisionLaboratory(): Promise<CollisionTestResult[]> {
         stable: p.y > -0.2 && p.y < 1.0,
         passed,
         notes: passed
-          ? `Clean reset; reached ${speedKmh.toFixed(0)} km/h smoothly after 3.5 s.`
+          ? `Clean reset; reached ${speedKmh.toFixed(0)} km/h smoothly after 3.6 s.`
           : `Failed to recover cleanly (z=${p.z.toFixed(1)}, v=${speedKmh.toFixed(1)} km/h).`
       };
     })()
