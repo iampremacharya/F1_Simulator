@@ -43,10 +43,10 @@ Values are engineering estimates inspired by modern ground-effect single-seaters
 | Tire peak `mu` (F / R) | `1.66` / `1.80` | Tuned |
 | Aero drag `CdA` | `0.90 m²` (`-20%` DRS) | Estimated / tuned |
 | Aero downforce `ClA` (F / R) | `1.36` / `1.74 m²` | Estimated / tuned |
-| Engine peak torque | `720 Nm` (max `12,600 RPM`) | Tuned |
+| Combustion engine peak torque | `370 Nm` (max `12,600 RPM`) | Estimated |
 | Final drive / 8 gears | `4.86`, ratios `3.10` .. `1.00` | Tuned |
 
-- **Tire model**: Combined-slip Pacejka-inspired curve with vertical load sensitivity, low-speed regularization (no resting jitter), friction-circle saturation, lockup lateral drop without ABS, and surface grip scaling (`asphalt: 1.0`, `pit: 0.94`, `curb: 0.90`, `runoff: 0.82`, `grass: 0.50`, `gravel: 0.44`).
+- **Tire model**: Pure-slip Magic Formula shape with `B/C/E` of `(15.12, 1.42, 0.12)` longitudinal, `(13.104, 1.42, 0.12)` front lateral and `(14.112, 1.42, 0.12)` rear lateral. `D` is the load-sensitive `mu * Fz`. Combined slip is limited by a friction circle. Low-speed regularization, lockup lateral-force reduction and surface grip scaling are applied. These shape coefficients are estimates, not fits to an authorized measured tire dataset.
 - **Powertrain & Assists**: Rear-wheel drive with subtle LSD coupling. Auto shift default; manual shift via `E`/`Q`. Proportional TC targets peak slip (~`0.11`); ABS modulates wheel slip beyond `-0.17`.
 
 ## 5. Collision Configuration

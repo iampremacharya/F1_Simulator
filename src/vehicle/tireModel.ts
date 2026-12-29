@@ -1,5 +1,5 @@
 import { clamp } from '../core/math.ts';
-import type { CarSpec } from './carSpec.ts';
+import type { CarSpec, MagicFormulaShape } from './carSpec.ts';
 
 export interface TireInput {
   normalLoadN: number;
@@ -23,7 +23,7 @@ export interface TireOutput {
 }
 
 /**
- * Combined-slip brush/Pacejka-inspired tire force model with:
+ * Combined-slip tire model using a pure-slip Magic Formula curve with:
  * - Vertical load sensitivity (higher load slightly decreases peak mu)
  * - Low-speed regularization to prevent singularities or sign-flip oscillation
  * - Friction-circle combined braking/traction + cornering saturation
@@ -54,13 +54,11 @@ export function computeTireForces(input: TireInput, spec: CarSpec): TireOutput {
   const vLatRef = Math.max(vAbsFwd, 2.2);
   const slipAngle = Math.atan2(input.vWheelRight, vLatRef);
 
-  // Pacejka-like normalized curve: rises smoothly to 1.0, falls off gently to plateau
-  const cLong = spec.longitudinalStiffness;
-  const cLat = input.isFront ? spec.frontCorneringStiffness : spec.rearCorneringStiffness;
-
-  const lonNorm = tireCurve(slipRatio * cLong, spec.slipFalloffLong);
+  // Longitudinal x is slip ratio; lateral x is tan(slip angle).
+  const lonNorm = magicFormulaCurve(slipRatio, spec.longitudinalMagicFormula);
   // Lateral force opposes rightward slip velocity
-  const latNorm = -tireCurve(Math.tan(slipAngle) * cLat, spec.slipFalloffLat);
+  const latShape = input.isFront ? spec.frontLateralMagicFormula : spec.rearLateralMagicFormula;
+  const latNorm = -magicFormulaCurve(Math.tan(slipAngle), latShape);
 
   // Locked wheel loses lateral bite sharply and shifts slightly lower longitudinally
   const lockedLatScale = input.locked ? 0.34 : 1.0;
@@ -103,18 +101,9 @@ export function computeTireForces(input: TireInput, spec: CarSpec): TireOutput {
   };
 }
 
-/**
- * Smooth single-peak tire response curve.
- * Input x is normalized slip * stiffness; output is in [-1, 1].
- */
-function tireCurve(x: number, plateau: number): number {
-  const s = Math.sign(x);
-  const ax = Math.abs(x);
-  // Peaks around ax ≈ 2.2, smoothly tapers toward `plateau` at high slip
-  const bx = 0.72 * ax;
-  const curvature = 0.12;
-  const peak = Math.sin(1.42 * Math.atan(bx - curvature * (bx - Math.atan(bx))));
-  const tailBlend = clamp((ax - 3.0) / 5.0, 0, 1);
-  const mag = peak * (1 - tailBlend) + plateau * tailBlend;
-  return s * clamp(mag, 0, 1);
+/** Pure-slip Magic Formula shape; force scale D is load-sensitive mu*Fz. */
+function magicFormulaCurve(x: number, shape: MagicFormulaShape): number {
+  const bx = shape.b * x;
+  const curved = bx - shape.e * (bx - Math.atan(bx));
+  return Math.sin(shape.c * Math.atan(curved));
 }

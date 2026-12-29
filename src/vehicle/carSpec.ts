@@ -7,7 +7,7 @@ export interface CarSpec {
   // Mass & inertia (estimated dry+driver+fuel nominal)
   massKg: number;
   cgHeightM: number;
-  /** Principal chassis inertia in body axes. X roll, Y yaw, Z pitch. */
+  /** Principal inertia about body axes: X pitch, Y yaw, Z roll (kg·m²). */
   chassisInertiaKgM2: { x: number; y: number; z: number };
   chassisLengthM: number;
   chassisWidthM: number;
@@ -49,11 +49,9 @@ export interface CarSpec {
   rearPeakMu: number;
   loadSensitivityRefN: number;
   loadSensitivityFactor: number;
-  frontCorneringStiffness: number;
-  rearCorneringStiffness: number;
-  longitudinalStiffness: number;
-  slipFalloffLong: number;
-  slipFalloffLat: number;
+  longitudinalMagicFormula: MagicFormulaShape;
+  frontLateralMagicFormula: MagicFormulaShape;
+  rearLateralMagicFormula: MagicFormulaShape;
 
   // Aerodynamics (estimated modern ground-effect balance)
   airDensityKgM3: number;
@@ -83,11 +81,18 @@ export interface CarSpec {
   pitSpeedLimitMs: number;
 }
 
+/** Pure-slip Magic Formula shape. D is supplied as the load-dependent peak force. */
+export interface MagicFormulaShape {
+  b: number; // inverse slip input
+  c: number;
+  e: number;
+}
+
 export const DEFAULT_CAR_SPEC: CarSpec = {
   // Mass & geometry (estimated / tuned)
   massKg: 798,
   cgHeightM: 0.30,
-  // Estimated from an 800 kg, 5.2 m � 2.0 m chassis with concentrated low mass.
+  // Estimated from an 800 kg, 5.2 m × 2.0 m chassis with concentrated low mass.
   chassisInertiaKgM2: { x: 1380, y: 1620, z: 390 },
   chassisLengthM: 5.2,
   chassisWidthM: 2.0,
@@ -130,11 +135,9 @@ export const DEFAULT_CAR_SPEC: CarSpec = {
   rearPeakMu: 1.80,
   loadSensitivityRefN: 3400,
   loadSensitivityFactor: 0.05,
-  frontCorneringStiffness: 18.2,
-  rearCorneringStiffness: 19.6,
-  longitudinalStiffness: 21.0,
-  slipFalloffLong: 0.80,
-  slipFalloffLat: 0.82,
+  longitudinalMagicFormula: { b: 15.12, c: 1.42, e: 0.12 },
+  frontLateralMagicFormula: { b: 13.104, c: 1.42, e: 0.12 },
+  rearLateralMagicFormula: { b: 14.112, c: 1.42, e: 0.12 },
 
   // Aero: at 83 m/s (300 km/h), downforce ~ 0.5 * 1.225 * 83^2 * 3.10 ≈ 13.1 kN (~1.67G extra load)
   airDensityKgM3: 1.225,

@@ -38,7 +38,7 @@ Optional Gamepad API input is supported with configurable deadzone and steering 
 - **Coherent vehicle dynamics**:
   - 4-corner spring-damper suspension with bump/rebound damping and anti-roll bars.
   - Pitch/roll weight transfer from physical forces applied below the center of mass.
-  - Combined-slip tire force model with load sensitivity, friction-circle clamping, brake lockup without ABS, and distinct grip/rolling resistance on asphalt, curb, runoff, grass, gravel, and pit lane.
+  - Pure-slip Magic Formula tire curves, load sensitivity, low-speed slip regularization and a combined-slip friction-circle limit, with brake lockup without ABS and distinct surface grip.
   - Speed-squared aerodynamic drag and front/rear downforce plus DRS zone flap/drag reduction.
   - 8-speed gearbox + neutral + reverse, rev limiter, automatic default + manual shifting (`E`/`Q`).
 - **Two closed circuits** generated from periodic Catmull-Rom splines with zero barrier gaps and zero self-intersections:
@@ -55,7 +55,7 @@ Optional Gamepad API input is supported with configurable deadzone and steering 
 - **Graphics, Controls & Audio settings** persisted in `localStorage`, plus personal best laps per circuit.
 
 ## Known Limitations
-- Tires use a documented analytical brush/Pacejka-inspired combined-slip curve with two-node tire temperature, accumulated wear and temperature-dependent grip. Pit-stop compound changes are not implemented.
+- Tire B/C/E shape coefficients are estimates without a fitted, authorized tire dataset. Combined slip applies a friction-circle limit to the pure-slip Magic Formula curves. Full combined-slip MF-Tyre equations and measured coefficients are outside this build. The two-node thermal and wear model is reduced order. Pit-stop compound changes are not implemented.
 - Chassis visuals and circuits are procedurally generated (no external PBR texture packs or CAD models) to stay lightweight and browser-native.
 - Audio synthesis is procedural via Web Audio API rather than multi-sample recorded engine banks.
 - AI opponents prioritize predictable racing lines and safe overtaking; aggressive multi-car wheel-to-wheel strategy is intentionally conservative.
@@ -64,9 +64,11 @@ Optional Gamepad API input is supported with configurable deadzone and steering 
 ## Simulation fidelity
 
 The rigid chassis is integrated in six degrees of freedom at 120 Hz. Four wheel
-contacts use spring-damper forces, combined slip, a nonlinear tire curve,
-temperature-dependent grip and estimated principal chassis inertia. Tire,
-suspension and aerodynamic coefficients remain engineering estimates.
+contacts use spring-damper forces, pure-slip Magic Formula curves with a
+combined-slip friction-circle limit, temperature-dependent grip and estimated
+principal chassis inertia. Tire, suspension and aerodynamic coefficients remain
+engineering estimates. Magic Formula coefficients are normally fitted to
+measured tire data; no authorized F1 tire dataset is bundled here.
 
 The aerodynamic map is reduced order. The flow laboratory uses a two-dimensional
 lattice Boltzmann section, not a three-dimensional CFD model. Ray-marched
@@ -81,6 +83,8 @@ gate in the FIA 2026 Technical Regulations, Section C, Articles C5.2.7-C5.2.12.
 The estimated combustion engine and aero setup are not homologated team data. The local one-second proximity check is a simplified stand-in for FIA detection points.
 
 [Official FIA 2026 Technical Regulations](https://www.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_c_technical_-_iss_19_-_2026-06-25.pdf)
+
+[Magic Formula tire parameter identification and force model (Sensors, 2018)](https://www.mdpi.com/1424-8220/18/3/896)
 
 ## Calibrating aerodynamic coefficients
 
