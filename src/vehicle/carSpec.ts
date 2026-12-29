@@ -7,6 +7,8 @@ export interface CarSpec {
   // Mass & inertia (estimated dry+driver+fuel nominal)
   massKg: number;
   cgHeightM: number;
+  /** Principal chassis inertia in body axes. X roll, Y yaw, Z pitch. */
+  chassisInertiaKgM2: { x: number; y: number; z: number };
   chassisLengthM: number;
   chassisWidthM: number;
   chassisHeightM: number;
@@ -85,6 +87,8 @@ export const DEFAULT_CAR_SPEC: CarSpec = {
   // Mass & geometry (estimated / tuned)
   massKg: 798,
   cgHeightM: 0.30,
+  // Estimated from an 800 kg, 5.2 m × 2.0 m chassis with concentrated low mass.
+  chassisInertiaKgM2: { x: 650, y: 1700, z: 1650 },
   chassisLengthM: 5.2,
   chassisWidthM: 2.0,
   chassisHeightM: 0.96,
