@@ -34,6 +34,8 @@ const KEY_LABELS: Array<{ key: keyof KeyBindings; label: string }> = [
   { key: 'shiftDown', label: 'Shift Down' },
   { key: 'changeCamera', label: 'Change Camera' },
   { key: 'lookBack', label: 'Look Back' },
+  { key: 'overtake', label: 'ERS Overtake' },
+  { key: 'straightMode', label: 'Straight Line Mode' },
   { key: 'resetCar', label: 'Reset Car' },
   { key: 'pause', label: 'Pause / Menu' }
 ];
@@ -125,7 +127,7 @@ export class MenuScreens {
                     <td>${s.name}</td>
                     <td>${s.team}</td>
                     <td>${formatLapTime(s.bestLapMs)}</td>
-                    <td>${s.penaltySeconds > 0 ? `+${s.penaltySeconds}s` : '—'}</td>
+                    <td>${s.penaltySeconds > 0 ? `+${s.penaltySeconds}s` : 'â€”'}</td>
                     <td>${s.gapText}</td>
                   </tr>`
                 )
@@ -200,7 +202,7 @@ export class MenuScreens {
           <div class="modal-title">M1 Collision Laboratory</div>
           <button type="button" class="btn btn-sm" data-act="close">Close</button>
         </div>
-        <p style="color:var(--text-dim);font-size:0.86rem">Running 10 live Rapier 3D rigid-body &amp; CCD barrier collision tests in the browser…</p>
+        <p style="color:var(--text-dim);font-size:0.86rem">Running 10 live Rapier 3D rigid-body &amp; CCD barrier collision tests in the browserâ€¦</p>
       </div>
     `;
     this.labModalEl.querySelector('[data-act="close"]')?.addEventListener('click', () => {
@@ -215,12 +217,12 @@ export class MenuScreens {
         <div class="modal-header">
           <div>
             <div class="section-label" style="margin-bottom:0.15rem">Live In-Browser Rapier 3D Verification</div>
-            <div class="modal-title">Collision Lab — ${passCount} / ${results.length} PASSED</div>
+            <div class="modal-title">Collision Lab â€” ${passCount} / ${results.length} PASSED</div>
           </div>
           <button type="button" class="btn btn-sm" data-act="close">Close</button>
         </div>
         <table class="results-table">
-          <thead><tr><th>#</th><th>Test Case</th><th>v₀</th><th>Clear</th><th>Pen</th><th>Max Y</th><th>Result</th></tr></thead>
+          <thead><tr><th>#</th><th>Test Case</th><th>vâ‚€</th><th>Clear</th><th>Pen</th><th>Max Y</th><th>Result</th></tr></thead>
           <tbody>
             ${results
               .map(
@@ -293,7 +295,7 @@ export class MenuScreens {
 
           <div class="config-row">
             <div class="field">
-              <label>Laps <strong>${this.config.mode === 'practice' ? '∞' : this.config.laps}</strong></label>
+              <label>Laps <strong>${this.config.mode === 'practice' ? 'âˆž' : this.config.laps}</strong></label>
               <input type="range" min="1" max="10" step="1" value="${this.config.laps}" data-input="laps" ${this.config.mode === 'practice' ? 'disabled' : ''}/>
             </div>
             <div class="field">
@@ -346,11 +348,13 @@ export class MenuScreens {
 
       <div class="menu-footer">
         <div class="controls-mini">
-          <span><span class="kbd">W/↑</span>Throttle</span>
-          <span><span class="kbd">S/↓</span>Brake</span>
+          <span><span class="kbd">W/â†‘</span>Throttle</span>
+          <span><span class="kbd">S/â†“</span>Brake</span>
           <span><span class="kbd">A/D</span>Steer</span>
           <span><span class="kbd">E/Q</span>Shift</span>
           <span><span class="kbd">C</span>Camera</span>
+          <span><span class="kbd">F</span>ERS Overtake</span>
+          <span><span class="kbd">G</span>Straight Mode</span>
           <span><span class="kbd">B</span>Look Back</span>
           <span><span class="kbd">R</span>Reset</span>
           <span><span class="kbd">ESC</span>Pause</span>
@@ -463,7 +467,7 @@ export class MenuScreens {
                 <td>${item.label}</td>
                 <td>
                   <button type="button" class="btn btn-sm" data-rebind="${item.key}">
-                    ${this.capturingKey === item.key ? 'Press key…' : s.keyBindings[item.key].join(' / ')}
+                    ${this.capturingKey === item.key ? 'Press keyâ€¦' : s.keyBindings[item.key].join(' / ')}
                   </button>
                 </td>
               </tr>`

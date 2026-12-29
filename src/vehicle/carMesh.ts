@@ -45,6 +45,7 @@ export class FormulaCarMesh {
   private readonly wishboneBars: THREE.Mesh[] = [];
   private readonly steeringWheel: THREE.Group;
   private readonly drsFlap: THREE.Mesh;
+  private readonly frontWingFlap: THREE.Mesh;
   private readonly rearLightMat: THREE.MeshStandardMaterial;
   private readonly shiftLeds: THREE.MeshStandardMaterial[] = [];
   private readonly disposables: Array<{ dispose: () => void }> = [];
@@ -162,7 +163,7 @@ export class FormulaCarMesh {
     // Front wing multi-element assembly
     add(new THREE.BoxGeometry(1.98, 0.05, 0.48), carbonMat, [0, 0.14, -2.52]);
     add(new THREE.BoxGeometry(1.96, 0.04, 0.24), bodyMat, [0, 0.20, -2.42], [0.22, 0, 0]);
-    add(new THREE.BoxGeometry(1.92, 0.03, 0.16), accentMat, [0, 0.25, -2.30], [0.34, 0, 0]);
+    this.frontWingFlap = add(new THREE.BoxGeometry(1.92, 0.035, 0.18), accentMat, [0, 0.25, -2.30], [0.30, 0, 0]);
     for (const s of [-1, 1]) {
       add(new THREE.BoxGeometry(0.04, 0.34, 0.56), secondaryMat, [s * 0.98, 0.28, -2.48]);
       // Wing pylon mounts
@@ -319,9 +320,9 @@ export class FormulaCarMesh {
       this.shiftLeds[i].emissiveIntensity = rpmFrac > (i + 0.2) / 5 ? 2.1 : 0.0;
     }
 
-    // DRS flap visually opens flat when DRS available & full throttle
-    const drsOpen = tel.drsAvailable && tel.throttle > 0.85 && Math.abs(tel.steerAngle) < 0.06;
-    this.drsFlap.rotation.x = drsOpen ? 0.06 : 0.38;
+    // Both front and rear wing elements move into straight-line trim together.
+    this.drsFlap.rotation.x = tel.drsActive ? 0.06 : 0.38;
+    this.frontWingFlap.rotation.x = tel.drsActive ? 0.02 : 0.30;
 
     // Rear light pulses under braking/pit limit
     if (tel.pitLimiterActive || tel.brake > 0.15) {

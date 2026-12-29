@@ -168,7 +168,7 @@ export const DEFAULT_CAR_SPEC: CarSpec = {
     [7]: 1.09,
     [8]: 1.00
   },
-  peakTorqueNm: 720,
+  peakTorqueNm: 330,
   engineBrakeTorqueNm: 145,
 
   // Pit lane limit: 80 km/h

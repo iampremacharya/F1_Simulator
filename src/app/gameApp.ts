@@ -151,7 +151,7 @@ export class GameApp {
   private readonly onContextLostBound = (e: Event) => {
     e.preventDefault();
     this.contextLost = true;
-    this.ui.hud.showAlert('WebGL context lost — waiting to restore…', 'penalty', 10);
+    this.ui.hud.showAlert('WebGL context lost â€” waiting to restoreâ€¦', 'penalty', 10);
   };
   private readonly onContextRestoredBound = () => {
     this.contextLost = false;
@@ -439,7 +439,7 @@ export class GameApp {
     this.cameraManager.snapNextFrame();
     this.session.beginCountdown();
     this.input.setDrivingActive(true);
-    this.ui.hud.showAlert('GET READY — 5 RED LIGHTS', 'info', 1.4);
+    this.ui.hud.showAlert('GET READY â€” 5 RED LIGHTS', 'info', 1.4);
   }
 
   private togglePause(): void {
@@ -629,7 +629,7 @@ export class GameApp {
     const lightsOutThisFrame = this.session.update(rawDt);
     if (lightsOutThisFrame) {
       for (const r of this.racers) r.timer.startSession();
-      this.ui.hud.showAlert('LIGHTS OUT — GO!', 'info', 1.4);
+      this.ui.hud.showAlert('LIGHTS OUT â€” GO!', 'info', 1.4);
     }
 
     const countdown = this.session.getCountdownState();
@@ -662,9 +662,20 @@ export class GameApp {
             )
           : this.input.sample(stepDt, tel.forwardSpeedMs);
 
-        if (r.identity.isPlayer) {
-          lookBack = inp.lookBack;
+        let overtakeEligible = false;
+        if (r.identity.isPlayer && this.session.config.mode === 'race' && proj.sample.drsZone && tel.forwardSpeedMs > 10) {
+          const lapLength = this.track.totalLengthM;
+          const proximity = allTel.some((other, j) => {
+            if (j === i) return false;
+            let forwardDelta = other.trackProgress - proj.t;
+            if (forwardDelta < 0) forwardDelta += 1;
+            if (forwardDelta > 0.5) return false;
+            const gapSeconds = forwardDelta * lapLength / Math.max(15, tel.forwardSpeedMs);
+            return gapSeconds <= 1.0;
+          });
+          overtakeEligible = proximity;
         }
+        if (r.identity.isPlayer) lookBack = inp.lookBack;
 
         r.physics.step(this.physicsWorld, inp, stepDt, {
           transmission: r.ai ? 'auto' : this.session.config.transmission,
@@ -676,7 +687,8 @@ export class GameApp {
           trackProgress: proj.t,
           lateralOffset: proj.lateralOffset,
           offTrack: proj.offTrack,
-          holdOnGrid
+          holdOnGrid,
+          overtakeEligible
         });
 
         if (r.identity.isPlayer) {

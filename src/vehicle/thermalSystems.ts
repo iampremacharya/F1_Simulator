@@ -34,26 +34,56 @@ export interface HybridState {
   energyJ: number;
   deployedW: number;
   recoveredW: number;
+  rechargeThisLapJ: number;
+  lastProgress: number;
+  startGateCleared: boolean;
 }
 
 export const HYBRID_CAPACITY_J = 4e6;
 
 export function createHybridState(): HybridState {
-  return { energyJ: 2e6, deployedW: 0, recoveredW: 0 };
+  return { energyJ: 2e6, deployedW: 0, recoveredW: 0, rechargeThisLapJ: 0, lastProgress: 0, startGateCleared: false };
 }
 
 // Wheel-side power is limited by motor speed, battery charge and conversion loss.
 export function stepHybrid(
-  state: HybridState, dt: number, throttle: number, brake: number, rearOmega: number, speedMs: number
+  state: HybridState, dt: number, throttle: number, brake: number,
+  rearOmega: number, speedMs: number, progress: number, gearRatio = 18, overtake = false
 ): { driveTorqueNm: number; regenTorqueNm: number } {
   const omega = Math.abs(rearOmega);
   const usable = Math.max(omega, 1);
-  const efficiency = 0.90;
-  const demand = clamp(throttle, 0, 1) * clamp((speedMs - 5) / 12, 0, 1) * (brake < 0.05 ? 1 : 0);
-  const deploy = Math.min(120000 * demand, 450 * omega, state.energyJ * efficiency / dt);
-  const recovery = Math.min(90000 * clamp(brake, 0, 1), 320 * clamp(brake, 0, 1) * omega,
-    (HYBRID_CAPACITY_J - state.energyJ) / (dt * efficiency));
+  const efficiency = 0.97;
+  if (progress + 0.5 < state.lastProgress) state.rechargeThisLapJ = 0;
+  state.lastProgress = progress;
+
+  // FIA 2026 C5.2.7-10. Base ERS-K deployment is 1800 - 5*speed(kph)
+  // through 340 km/h, then 6900 - 20*speed(kph) to 345 km/h.
+  const speedKph = Math.max(0, speedMs * 3.6);
+  const powerLimitKw = overtake
+    ? (speedKph < 355 ? 7100 - 20 * speedKph : 0)
+    : (speedKph < 340 ? 1800 - 5 * speedKph
+      : speedKph < 345 ? 6900 - 20 * speedKph : 0);
+  const deployLimitW = Math.max(0, Math.min(350000, powerLimitKw * 1000));
+  if (speedMs >= 50 / 3.6) state.startGateCleared = true;
+  const speedGate = state.startGateCleared ? 1 : 0;
+  const demand = clamp(throttle, 0, 1) * speedGate * (brake < 0.05 ? 1 : 0);
+  const motorTorqueLimit = 500 * Math.abs(gearRatio);
+  const deploy = Math.min(
+    deployLimitW * demand,
+    motorTorqueLimit * omega,
+    state.energyJ * efficiency / dt
+  );
+  // Base 8.5 MJ per-lap harvesting cap. The 4 MJ state-of-charge window
+  // is enforced independently by the energy store clamp.
+  const lapHeadroom = Math.max(0, 8.5e6 - state.rechargeThisLapJ);
+  const recovery = Math.min(
+    350000 * clamp(brake, 0, 1),
+    motorTorqueLimit * clamp(brake, 0, 1) * omega,
+    (HYBRID_CAPACITY_J - state.energyJ) / (dt * efficiency),
+    lapHeadroom / (dt * efficiency)
+  );
   state.energyJ = clamp(state.energyJ + (recovery * efficiency - deploy / efficiency) * dt, 0, HYBRID_CAPACITY_J);
+  state.rechargeThisLapJ += recovery * efficiency * dt;
   state.deployedW = deploy;
   state.recoveredW = recovery;
   return { driveTorqueNm: deploy / usable * Math.sign(rearOmega), regenTorqueNm: recovery / usable };

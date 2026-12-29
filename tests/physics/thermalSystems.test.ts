@@ -19,10 +19,10 @@ describe('Reduced-order vehicle systems', () => {
   });
   it('keeps hybrid energy bounded during deployment and recovery', () => {
     const state = createHybridState();
-    for (let i = 0; i < 3000; i++) stepHybrid(state, 0.01, 1, 0, 180, 70);
+    for (let i = 0; i < 3000; i++) stepHybrid(state, 0.01, 1, 0, 180, 70, 0.1);
     expect(state.energyJ).toBeCloseTo(0, 4);
     expect(state.deployedW).toBe(0);
-    for (let i = 0; i < 10000; i++) stepHybrid(state, 0.01, 0, 1, 180, 70);
+    for (let i = 0; i < 10000; i++) stepHybrid(state, 0.01, 0, 1, 180, 70, 0.2);
     expect(state.energyJ).toBeLessThanOrEqual(HYBRID_CAPACITY_J);
     expect(state.energyJ).toBeGreaterThan(0);
   });

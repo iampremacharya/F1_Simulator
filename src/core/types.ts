@@ -32,11 +32,13 @@ export interface Quat {
 export interface InputState {
   throttle: number;   // 0..1
   brake: number;      // 0..1
-  steer: number;      // -1 (right) .. +1 (left) — positive = left yaw (+Y)
+  steer: number;      // -1 (right) .. +1 (left) â€” positive = left yaw (+Y)
   handbrake: number;  // 0..1
   shiftUp: boolean;
   shiftDown: boolean;
   lookBack: boolean;
+  overtake?: boolean;
+  straightMode?: boolean;
 }
 
 export interface KeyBindings {
@@ -51,6 +53,8 @@ export interface KeyBindings {
   pause: string[];
   resetCar: string[];
   lookBack: string[];
+  overtake: string[];
+  straightMode: string[];
 }
 
 export interface UserSettings {
@@ -141,6 +145,9 @@ export interface VehicleTelemetry {
   absActive: boolean;
   tcActive: boolean;
   drsAvailable: boolean;
+  drsActive: boolean;
+  overtakeActive: boolean;
+  overtakeAvailable: boolean;
 }
 
 export interface LapRecord {

@@ -99,7 +99,9 @@ export class InputManager {
       this.matches(code, b.shiftDown) ||
       this.matches(code, b.changeCamera) ||
       this.matches(code, b.resetCar) ||
-      this.matches(code, b.lookBack)
+      this.matches(code, b.lookBack) ||
+      this.matches(code, b.overtake) ||
+      this.matches(code, b.straightMode)
     );
   }
 
@@ -173,6 +175,8 @@ export class InputManager {
     let rawSteer = left - right; // +1 left, -1 right
     let handbrake = this.anyPressed(b.handbrake) ? 1 : 0;
     const lookBack = this.anyPressed(b.lookBack);
+    const overtake = this.anyPressed(b.overtake);
+    const straightMode = this.anyPressed(b.straightMode);
 
     // Optional Gamepad API polling with deadzone
     if (typeof navigator !== 'undefined' && navigator.getGamepads) {
@@ -226,7 +230,9 @@ export class InputManager {
       handbrake,
       shiftUp,
       shiftDown,
-      lookBack
+      lookBack,
+      overtake,
+      straightMode
     };
   }
 

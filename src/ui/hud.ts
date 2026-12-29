@@ -71,7 +71,7 @@ export class RacingHud {
           <div class="hud-sub-times">
             <span>PREV<strong data-el="prev-time">--:--.---</strong></span>
             <span>BEST<strong data-el="best-time">--:--.---</strong></span>
-            <span>Δ<strong data-el="delta">--.---</strong></span>
+            <span>Î”<strong data-el="delta">--.---</strong></span>
           </div>
           <div class="hud-sectors">
             <div class="sector-pill" data-el="s0">S1</div>
@@ -136,12 +136,13 @@ export class RacingHud {
             <span data-el="ers-power">STANDBY</span>
           </div>
           <div class="tire-readout">
-            <span>TYRE �C</span>
+            <span>TYRE °C</span>
             <strong data-el="tyre-fl">92</strong><strong data-el="tyre-fr">92</strong>
             <strong data-el="tyre-rl">92</strong><strong data-el="tyre-rr">92</strong>
           </div>
           <div class="tel-flags">
-            <span class="flag-chip" data-el="chip-drs">DRS</span>
+            <span class="flag-chip" data-el="chip-drs">AERO</span>
+            <span class="flag-chip" data-el="chip-overtake">OVR</span>
             <span class="flag-chip" data-el="chip-abs">ABS</span>
             <span class="flag-chip" data-el="chip-tc">TC</span>
             <span class="flag-chip" data-el="chip-pit">PIT</span>
@@ -365,7 +366,7 @@ export class RacingHud {
         const temp = tel.wheels[i].treadTempC;
         el.textContent = `${Math.round(temp)}`;
         el.style.color = temp > 115 ? '#fb7185' : temp < 65 ? '#7dd3fc' : '#86efac';
-        el.title = `${tireIds[i].toUpperCase()} � wear ${Math.round(tel.wheels[i].tireWear * 100)}%`;
+        el.title = `${tireIds[i].toUpperCase()} · wear ${Math.round(tel.wheels[i].tireWear * 100)}%`;
       }
       this.speedEl.textContent = `${Math.round(tel.speedKmh)}`;
       this.gearEl.textContent = tel.gear === -1 ? 'R' : tel.gear === 0 ? 'N' : `${tel.gear}`;
@@ -384,7 +385,11 @@ export class RacingHud {
         }
       }
 
-      this.drsChipEl.className = 'flag-chip' + (tel.drsAvailable ? ' on-drs' : '');
+      this.drsChipEl.className = 'flag-chip' + (tel.drsActive ? ' on-drs' : '');
+      this.drsChipEl.textContent = tel.drsActive ? 'STRAIGHT' : 'AERO';
+      const overtakeChip = this.element.querySelector('[data-el="chip-overtake"]') as HTMLElement;
+      overtakeChip.className = 'flag-chip' + (tel.overtakeActive ? ' on-drs' : tel.overtakeAvailable ? ' on-warn' : '');
+      overtakeChip.textContent = tel.overtakeActive ? 'OVERTAKE' : tel.overtakeAvailable ? 'OVR READY' : 'F OVR';
       this.absChipEl.className = 'flag-chip' + (tel.absActive ? ' on-warn' : '');
       this.tcChipEl.className = 'flag-chip' + (tel.tcActive ? ' on-warn' : '');
       this.pitChipEl.className = 'flag-chip' + (tel.pitLimiterActive || tel.inPitLane ? ' on-pit' : '');

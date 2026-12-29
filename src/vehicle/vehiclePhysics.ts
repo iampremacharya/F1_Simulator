@@ -59,6 +59,7 @@ export interface VehicleStepOptions {
   lateralOffset?: number;
   offTrack?: boolean;
   holdOnGrid?: boolean;
+  overtakeEligible?: boolean;
 }
 
 export interface VehicleShiftEvent {
@@ -100,6 +101,9 @@ export class VehiclePhysics {
   private longitudinalG = 0;
   private downforceN = 0;
   private dragN = 0;
+  private drsActive = false;
+  private overtakeActive = false;
+  private overtakeAvailable = false;
   private absActive = false;
   private tcActive = false;
   private lastShiftEvent: VehicleShiftEvent = { shifted: false, direction: 0 };
@@ -196,6 +200,9 @@ export class VehiclePhysics {
     this.longitudinalG = 0;
     this.downforceN = 0;
     this.dragN = 0;
+    this.drsActive = false;
+    this.overtakeActive = false;
+    this.overtakeAvailable = false;
     this.absActive = false;
     this.tcActive = false;
     this.lastImpactSpeed = 0;
@@ -348,7 +355,12 @@ export class VehiclePhysics {
     _up.set(0, 1, 0).applyQuaternion(_q);
 
     const dynamicPressure = 0.5 * this.spec.airDensityKgM3 * speedMs * speedMs;
-    const drsActive = this.lastMeta.drsAvailable && throttleCmd > 0.85 && Math.abs(this.currentSteerAngle) < 0.05;
+    // 2026 straight-line mode reduces incidence on both movable wings.
+    this.overtakeAvailable = Boolean(options.overtakeEligible && !options.holdOnGrid);
+    this.overtakeActive = Boolean(input.overtake && this.overtakeAvailable);
+    this.drsActive = Boolean(input.straightMode) && this.lastMeta.drsAvailable && throttleCmd > 0.2
+      && brakeCmd < 0.08 && Math.abs(this.currentSteerAngle) < 0.05;
+    const drsActive = this.drsActive;
     // Infer underfloor clearance from the previous suspension compression.
     // The chassis origin is at the nominal floor datum, with a 0.09 m floor offset.
     const clearance = (i: number) => this.wheels[i].grounded
@@ -361,8 +373,8 @@ export class VehiclePhysics {
     );
     const effCdA = this.spec.dragAreaCdA * aero.dragScale * (drsActive ? 1 - this.spec.drsDragReduction : 1);
     const dragMag = dynamicPressure * effCdA;
-    const frontDownforce = dynamicPressure * this.spec.frontDownforceClA * aero.frontScale * (drsActive ? 0.92 : 1.0);
-    const rearDownforce = dynamicPressure * this.spec.rearDownforceClA * aero.rearScale * (drsActive ? 0.82 : 1.0);
+    const frontDownforce = dynamicPressure * this.spec.frontDownforceClA * aero.frontScale * (drsActive ? 0.78 : 1.0);
+    const rearDownforce = dynamicPressure * this.spec.rearDownforceClA * aero.rearScale * (drsActive ? 0.78 : 1.0);
     this.dragN = dragMag;
     this.downforceN = frontDownforce + rearDownforce;
 
@@ -507,7 +519,9 @@ export class VehiclePhysics {
     const hybridOut = stepHybrid(this.hybrid, dt,
       this.powertrain.shiftCooldownSec > 0 || options.holdOnGrid ? 0 : throttleCmd,
       options.holdOnGrid || !this.wheels[2].grounded || !this.wheels[3].grounded ? 0 : brakeCmd,
-      rearAvgOmega, Math.max(0, forwardSpeedMs));
+      rearAvgOmega, Math.max(0, forwardSpeedMs), options.trackProgress ?? 0,
+      (this.spec.gearRatios[this.powertrain.gear] ?? 0) * this.spec.finalDriveRatio,
+      this.overtakeActive);
     const axleTorque = ptOut.driveTorqueTotalNm + hybridOut.driveTorqueNm;
     const lsdTorque = differentialTransfer(this.wheels[2].omega, this.wheels[3].omega, axleTorque);
 
@@ -788,7 +802,10 @@ export class VehiclePhysics {
       lateralOffset: this.lastMeta.lateralOffset,
       absActive: this.absActive,
       tcActive: this.tcActive,
-      drsAvailable: this.lastMeta.drsAvailable
+      drsAvailable: this.lastMeta.drsAvailable,
+      drsActive: this.drsActive,
+      overtakeActive: this.overtakeActive,
+      overtakeAvailable: this.overtakeAvailable
     };
   }
 }

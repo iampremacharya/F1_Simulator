@@ -14,7 +14,9 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   changeCamera: ['KeyC'],
   pause: ['Escape'],
   resetCar: ['KeyR'],
-  lookBack: ['KeyB']
+  lookBack: ['KeyB'],
+  overtake: ['KeyF'],
+  straightMode: ['KeyG']
 };
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -87,7 +89,9 @@ export function cloneDefaultSettings(): UserSettings {
       changeCamera: [...DEFAULT_KEY_BINDINGS.changeCamera],
       pause: [...DEFAULT_KEY_BINDINGS.pause],
       resetCar: [...DEFAULT_KEY_BINDINGS.resetCar],
-      lookBack: [...DEFAULT_KEY_BINDINGS.lookBack]
+      lookBack: [...DEFAULT_KEY_BINDINGS.lookBack],
+      overtake: [...DEFAULT_KEY_BINDINGS.overtake],
+      straightMode: [...DEFAULT_KEY_BINDINGS.straightMode]
     }
   };
 }
