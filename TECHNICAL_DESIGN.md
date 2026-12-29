@@ -48,6 +48,7 @@ Values are engineering estimates inspired by modern ground-effect single-seaters
 
 - **Tire model**: Pure-slip Magic Formula shape with `B/C/E` of `(15.12, 1.42, 0.12)` longitudinal, `(13.104, 1.42, 0.12)` front lateral and `(14.112, 1.42, 0.12)` rear lateral. `D` is the load-sensitive `mu * Fz`. Combined slip is limited by a friction circle. Low-speed regularization, lockup lateral-force reduction and surface grip scaling are applied. These shape coefficients are estimates, not fits to an authorized measured tire dataset.
 - **Powertrain & Assists**: Rear-wheel drive with subtle LSD coupling. Auto shift default; manual shift via `E`/`Q`. Proportional TC targets peak slip (~`0.11`); ABS modulates wheel slip beyond `-0.17`.
+- **Aerodynamics**: Dynamic pressure uses air-relative velocity, `q = 0.5 * rho * |v_car - v_air|²`. Drag acts opposite that world-space vector; front/rear downforce acts along chassis `-up` at the axle stations. Wind is an optional world-frame input and currently defaults to calm air. CdA and ClA remain estimated.
 
 ## 5. Collision Configuration
 - **Engine**: Rapier 3D (`@dimforge/rapier3d-compat` v0.14.0, base64 WASM).

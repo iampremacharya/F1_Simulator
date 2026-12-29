@@ -166,6 +166,33 @@ describe('M2 — Vehicle Dynamics', () => {
     expect(Math.abs(locked.fyRight)).toBeLessThan(Math.abs(asphalt.fyRight) * 0.5);
   });
 
+  it('scales aerodynamic drag with headwind and tailwind through vehicle step options', async () => {
+    await ensureRapierInitialized();
+    const measureDrag = (windZMs: number) => {
+      const dt = 1 / 120;
+      const pw = new PhysicsWorld(-9.81, dt);
+      pw.addFlatGround(800, 800, 0, 1.0);
+      const car = new VehiclePhysics(pw, { x: 0, y: 0.05, z: 0 }, yawQuat(0), true);
+      car.setInitialVelocity({ x: 0, y: 0, z: -40 });
+      car.step(pw, ZERO_INPUT, dt, {
+        transmission: 'auto',
+        abs: true,
+        tractionControl: true,
+        simTimeSec: 0,
+        windVelocityWorldMs: { x: 0, y: 0, z: windZMs }
+      });
+      const drag = car.getTelemetry().dragN;
+      pw.dispose();
+      return drag;
+    };
+
+    const tailwindDrag = measureDrag(-10);
+    const calmDrag = measureDrag(0);
+    const headwindDrag = measureDrag(10);
+    expect(headwindDrag).toBeGreaterThan(calmDrag);
+    expect(calmDrag).toBeGreaterThan(tailwindDrag);
+  });
+
   it('produces identical trajectories at 30 FPS vs 144 FPS render cadence via fixed timestep', async () => {
     await ensureRapierInitialized();
     const runAtFps = (fps: number) => {

@@ -2,8 +2,8 @@
 
 ## Run summary
 
-- **Automated tests:** 5 files passed, 21 tests passed (`npm test`, 26.94 s).
-- **Production build:** passed (`npm run build`; TypeScript check and Vite build, 2.89 s; JS bundle 2,737.22 kB / 940.72 kB gzip including Rapier WASM).
+- **Automated tests:** 6 files passed, 25 tests passed (`npm test`, 24.94 s).
+- **Production build:** passed (`npm run build`; TypeScript check and Vite build, 2.68 s; JS bundle 2,737.43 kB / 940.85 kB gzip including Rapier WASM).
 - **Browser presentation QA:** not completed. Local-origin browser access was denied by the browser access gate, so no visual, interaction, audio or GPU performance result is claimed.
 - **Scope:** these tests verify software behavior against project thresholds. They do not validate handling against a real Formula car or team telemetry.
 
@@ -30,6 +30,15 @@ These figures are test-run measurements, not calibration targets derived from an
 The ERS baseline references the [FIA 2026 Technical Regulations, Section C](https://www.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_c_technical_-_iss_19_-_2026-06-25.pdf). Circuit-specific FIA deployment and detection data are not configured.
 
 Three tire checks verify the B/C/E equation, force sign, post-peak falloff and load-sensitive friction. The pure-slip equation follows the [Magic Formula form and measurement-fitting process described in Sensors (2018)](https://www.mdpi.com/1424-8220/18/3/896). The project parameters remain estimates because no authorized F1 tire data is available in the workspace.
+
+## Aerodynamics (`tests/physics/aerodynamics.test.ts` and vehicle integration)
+
+- Drag force uses dynamic pressure from relative airflow and points opposite the airflow vector, including crosswind.
+- Zero relative airspeed produces finite zero drag and downforce.
+- DRS scales drag area and front/rear wing incidence as configured.
+- `VehicleStepOptions.windVelocityWorldMs` produces higher drag with a headwind and lower drag with a tailwind.
+
+The force equation follows the [NASA Glenn drag equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/). There is no wind/weather session system or yaw-sensitive aero map yet.
 
 ## Track geometry and lap rules (`tests/track/trackAndTiming.test.ts`)
 

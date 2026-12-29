@@ -39,7 +39,7 @@ Optional Gamepad API input is supported with configurable deadzone and steering 
   - 4-corner spring-damper suspension with bump/rebound damping and anti-roll bars.
   - Pitch/roll weight transfer from physical forces applied below the center of mass.
   - Pure-slip Magic Formula tire curves, load sensitivity, low-speed slip regularization and a combined-slip friction-circle limit, with brake lockup without ABS and distinct surface grip.
-  - Speed-squared aerodynamic drag and front/rear downforce plus DRS zone flap/drag reduction.
+  - Air-relative aerodynamic drag and front/rear downforce, optional world-frame wind input, ground-effect scaling and DRS flap/drag reduction.
   - 8-speed gearbox + neutral + reverse, rev limiter, automatic default + manual shifting (`E`/`Q`).
 - **Two closed circuits** generated from periodic Catmull-Rom splines with zero barrier gaps and zero self-intersections:
   - **Silvermere GP** (4.42 km flowing high-speed GP circuit).
@@ -70,7 +70,9 @@ principal chassis inertia. Tire, suspension and aerodynamic coefficients remain
 engineering estimates. Magic Formula coefficients are normally fitted to
 measured tire data; no authorized F1 tire dataset is bundled here.
 
-The aerodynamic map is reduced order. The flow laboratory uses a two-dimensional
+The aerodynamic map is reduced order. Drag and dynamic pressure use the velocity
+of the car relative to the configured air velocity; the runtime defaults to calm
+air. No wind/weather interface or yaw-sensitive force map is present. The flow laboratory uses a two-dimensional
 lattice Boltzmann section, not a three-dimensional CFD model. Ray-marched
 reflections use screen-space data and cannot reflect off-screen geometry. Hardware
 ray-tracing cores are not used.
@@ -85,6 +87,8 @@ The estimated combustion engine and aero setup are not homologated team data. Th
 [Official FIA 2026 Technical Regulations](https://www.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_c_technical_-_iss_19_-_2026-06-25.pdf)
 
 [Magic Formula tire parameter identification and force model (Sensors, 2018)](https://www.mdpi.com/1424-8220/18/3/896)
+
+[NASA Glenn drag equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/)
 
 ## Calibrating aerodynamic coefficients
 

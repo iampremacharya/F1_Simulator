@@ -11,6 +11,7 @@ import type {
 import type { RAPIER, PhysicsWorld } from '../physics/physicsWorld.ts';
 import { SURFACE_PROPERTIES } from '../track/surfaceTypes.ts';
 import { DEFAULT_CAR_SPEC, type CarSpec } from './carSpec.ts';
+import { computeAerodynamicForces } from './aerodynamics.ts';
 import { computeTireForces } from './tireModel.ts';
 import {
   createHybridState, createTireThermalState, differentialTransfer, groundEffectMap,
@@ -53,6 +54,8 @@ export interface VehicleStepOptions {
   abs: boolean;
   tractionControl: boolean;
   inPitLane?: boolean;
+  /** World-frame air velocity relative to the track, in m/s. Defaults to calm air. */
+  windVelocityWorldMs?: Vec3;
   drsAvailable?: boolean;
   simTimeSec: number;
   trackProgress?: number;
@@ -354,7 +357,6 @@ export class VehiclePhysics {
     _carRight.set(1, 0, 0).applyQuaternion(_q);
     _up.set(0, 1, 0).applyQuaternion(_q);
 
-    const dynamicPressure = 0.5 * this.spec.airDensityKgM3 * speedMs * speedMs;
     // 2026 straight-line mode reduces incidence on both movable wings.
     this.overtakeAvailable = Boolean(options.overtakeEligible && !options.holdOnGrid);
     this.overtakeActive = Boolean(input.overtake && this.overtakeAvailable);
@@ -371,18 +373,18 @@ export class VehiclePhysics {
       (clearance(0) + clearance(1)) * 0.5,
       (clearance(2) + clearance(3)) * 0.5
     );
-    const effCdA = this.spec.dragAreaCdA * aero.dragScale * (drsActive ? 1 - this.spec.drsDragReduction : 1);
-    const dragMag = dynamicPressure * effCdA;
-    const frontDownforce = dynamicPressure * this.spec.frontDownforceClA * aero.frontScale * (drsActive ? 0.78 : 1.0);
-    const rearDownforce = dynamicPressure * this.spec.rearDownforceClA * aero.rearScale * (drsActive ? 0.78 : 1.0);
-    this.dragN = dragMag;
+    const wind = options.windVelocityWorldMs ?? { x: 0, y: 0, z: 0 };
+    const aeroForces = computeAerodynamicForces(
+      { x: lv.x - wind.x, y: lv.y - wind.y, z: lv.z - wind.z },
+      this.spec,
+      aero,
+      drsActive
+    );
+    const frontDownforce = aeroForces.frontDownforceN;
+    const rearDownforce = aeroForces.rearDownforceN;
+    this.dragN = aeroForces.dragN;
     this.downforceN = frontDownforce + rearDownforce;
-
-    if (speedMs > 0.2) {
-      // Drag opposes world velocity
-      const invS = -dragMag / speedMs;
-      this.body.addForce({ x: lv.x * invS, y: lv.y * invS, z: lv.z * invS }, true);
-    }
+    this.body.addForce(aeroForces.dragForceWorldN, true);
 
     // Apply front/rear aero downforce at axle positions along chassis down (-up)
     const frontWorld = _v3.set(0, this.spec.cgHeightM, this.spec.frontAxleZ).applyQuaternion(_q).add(this.prevPosition);
