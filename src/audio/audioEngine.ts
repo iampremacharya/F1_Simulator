@@ -5,6 +5,7 @@ import type { UserSettings, VehicleTelemetry } from '../core/types.ts';
  * Procedural Web Audio synthesizer using a persistent node graph (zero per-frame allocations).
  * Synthesizes:
  * - Multi-harmonic Formula engine note mapped to RPM & throttle load
+ * - Throttle-shaped exhaust texture and ERS-linked electric motor whine
  * - Gear-shift ignition cut / transient pop
  * - Tire scrub / skid bandpass noise tied to slip intensity
  * - Wind / aero ambient rush tied to speed
@@ -18,6 +19,10 @@ export class AudioEngine {
   private oscPrimary: OscillatorNode | null = null;
   private oscHarmonic: OscillatorNode | null = null;
   private oscSub: OscillatorNode | null = null;
+  private exhaustGain: GainNode | null = null;
+  private exhaustFilter: BiquadFilterNode | null = null;
+  private electricOscillator: OscillatorNode | null = null;
+  private electricGain: GainNode | null = null;
   private tireGain: GainNode | null = null;
   private tireFilter: BiquadFilterNode | null = null;
   private windGain: GainNode | null = null;
@@ -114,6 +119,32 @@ export class AudioEngine {
         this.engineFilter = engineFilter;
         this.engineGain = engineGain;
 
+        // Low-level filtered noise adds broadband exhaust texture under throttle.
+        const exhaustSource = ctx.createBufferSource();
+        exhaustSource.buffer = buffer;
+        exhaustSource.loop = true;
+        const exhaustFilter = ctx.createBiquadFilter();
+        exhaustFilter.type = 'bandpass';
+        exhaustFilter.frequency.value = 780;
+        exhaustFilter.Q.value = 0.8;
+        const exhaustGain = ctx.createGain();
+        exhaustGain.gain.value = 0;
+        exhaustSource.connect(exhaustFilter).connect(exhaustGain).connect(master);
+        exhaustSource.start();
+        this.exhaustFilter = exhaustFilter;
+        this.exhaustGain = exhaustGain;
+
+        // ERS-linked inverter/motor tone. This is an audio cue, not a motor model.
+        const electricOscillator = ctx.createOscillator();
+        electricOscillator.type = 'sine';
+        electricOscillator.frequency.value = 900;
+        const electricGain = ctx.createGain();
+        electricGain.gain.value = 0;
+        electricOscillator.connect(electricGain).connect(master);
+        electricOscillator.start();
+        this.electricOscillator = electricOscillator;
+        this.electricGain = electricGain;
+
         // Tire scrub persistent loop
         const tireSource = ctx.createBufferSource();
         tireSource.buffer = buffer;
@@ -156,6 +187,7 @@ export class AudioEngine {
 
   triggerShift(): void {
     this.shiftDipTimer = 0.065;
+    this.playShiftTransient();
   }
 
   update(tel: VehicleTelemetry, dt: number, active: boolean, simTimeSec: number): void {
@@ -164,6 +196,8 @@ export class AudioEngine {
 
     if (!active) {
       this.engineGain?.gain.setTargetAtTime(0, now, 0.06);
+      this.exhaustGain?.gain.setTargetAtTime(0, now, 0.06);
+      this.electricGain?.gain.setTargetAtTime(0, now, 0.06);
       this.tireGain?.gain.setTargetAtTime(0, now, 0.06);
       this.windGain?.gain.setTargetAtTime(0, now, 0.06);
       return;
@@ -189,6 +223,16 @@ export class AudioEngine {
       now,
       0.025
     );
+    this.exhaustFilter?.frequency.setTargetAtTime(520 + rpmNorm * 1280 + tel.throttle * 360, now, 0.03);
+    this.exhaustGain?.gain.setTargetAtTime(
+      (0.008 + rpmNorm * 0.027) * clamp(tel.throttle, 0, 1) * shiftCut * this.engineVol,
+      now,
+      0.035
+    );
+
+    const electricalLoad = clamp((tel.hybridDeployW + tel.hybridRecoveryW) / 350000, 0, 1);
+    this.electricOscillator?.frequency.setTargetAtTime(760 + rpmNorm * 820 + electricalLoad * 1180, now, 0.04);
+    this.electricGain?.gain.setTargetAtTime(electricalLoad * 0.028 * this.sfxVol, now, 0.045);
 
     // Tire scrub / gravel crunch
     let maxSkid = 0;
@@ -237,6 +281,24 @@ export class AudioEngine {
     src.connect(filter).connect(gain).connect(this.masterGain);
     src.start(now);
     src.stop(now + 0.28);
+  }
+
+  private playShiftTransient(): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1250, now);
+    filter.frequency.exponentialRampToValueAtTime(360, now + 0.055);
+    filter.Q.value = 0.9;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.12 * this.sfxVol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    src.connect(filter).connect(gain).connect(this.masterGain);
+    src.start(now);
+    src.stop(now + 0.07);
   }
 
   dispose(): void {

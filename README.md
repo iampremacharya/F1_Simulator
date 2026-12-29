@@ -44,10 +44,11 @@ Optional Gamepad API input is supported with configurable deadzone and steering 
 - **Two closed circuits** generated from periodic Catmull-Rom splines with zero barrier gaps and zero self-intersections:
   - **Silvermere GP** (4.42 km flowing high-speed GP circuit).
   - **Aurelia Bay** (2.79 km technical coastal twilight circuit).
-- **Procedural Formula single-seater** with articulated wishbones, rotating/steering wheels, glowing carbon brake discs, Titanium Halo, live steering wheel + shift LEDs, movable DRS flap, and pulsing rear safety light.
+- **Procedural Formula single-seater** with clearcoat paint, team number decals, articulated wishbones, rotating/steering wheels, glowing carbon brake discs, Titanium Halo, live steering wheel + shift LEDs, movable DRS flap, and pulsing rear safety light.
 - **4 live cameras**: Chase, Cockpit, T-Cam, and Trackside/TV (with Look Back support).
 - **Full session lifecycle without refresh**: Main menu, circuit selector, Time Trial / Practice / Race vs AI modes, 5-red-light start sequence synced to 3D gantry lamps, monotonic lap & 3-sector timing, track-limit warnings/+5s penalties, pit speed limiter, pause, restart, reset, and results screen.
-- **Persistent Web Audio synthesizer**: RPM-mapped multi-harmonic engine tone, shift cut transient, tire scrub/gravel noise, wind rush, and collision impact thumps with mute & volume sliders.
+- **Persistent Web Audio synthesizer**: RPM-mapped engine harmonics, throttle-shaped exhaust texture, ERS-linked motor whine, shift transient, tire scrub/gravel noise, wind rush, and collision impact thumps with mute & volume sliders.
+- **Circuit-matched PBR lighting** with a procedural equirectangular environment, asphalt roughness/bump detail, ACES tone mapping and screen-space reflections.
 - **2026-style hybrid energy simulation** with a 4 MJ state-of-charge window, speed-dependent ERS-K deployment limits, a per-lap recharge cap, 50 km/h standing-start gate, and rear-axle regenerative braking. Limits follow the published FIA Section C baseline where practical.
 - **Ground-effect approximation** with clearance-dependent front and rear suction, floor choking and drag adjustment.
 - **Telemetry CSV export** from the pause and results screens, sampled at 10 Hz with a rolling 30-minute buffer.

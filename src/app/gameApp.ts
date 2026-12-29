@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ReflectionRenderer } from './reflections.ts';
+import { createCircuitEnvironment } from './environmentLighting.ts';
 import type {
   CarIdentity,
   StandingEntry,
@@ -122,6 +123,7 @@ export class GameApp {
   private renderer!: THREE.WebGLRenderer;
   private reflections: ReflectionRenderer | null = null;
   private scene!: THREE.Scene;
+  private environmentTexture: THREE.CanvasTexture | null = null;
   private sunLight!: THREE.DirectionalLight;
   private hemiLight!: THREE.HemisphereLight;
   private cameraManager!: CameraManager;
@@ -355,6 +357,10 @@ export class GameApp {
     // Theme lighting & fog
     this.scene.fog = new THREE.FogExp2(def.theme.horizonFog, def.id === 'aurelia' ? 0.0011 : 0.00075);
     this.scene.background = new THREE.Color(def.theme.skyBottom);
+    this.environmentTexture?.dispose();
+    this.environmentTexture = createCircuitEnvironment(def.theme);
+    this.scene.environment = this.environmentTexture;
+    this.scene.environmentIntensity = 0.48;
     this.hemiLight.intensity = def.theme.ambientLight;
     this.sunLight.color.set(def.theme.sunColor);
     this.sunLight.intensity = def.theme.sunIntensity;
@@ -832,6 +838,8 @@ export class GameApp {
     this.audio.dispose();
     this.ui.dispose();
     this.reflections?.dispose();
+    this.environmentTexture?.dispose();
+    this.environmentTexture = null;
     this.renderer.dispose();
   }
 }

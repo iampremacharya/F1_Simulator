@@ -54,6 +54,39 @@ function makeAsphaltTexture(tint: string): THREE.CanvasTexture {
   return tex;
 }
 
+function makeAsphaltMicroTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const image = ctx.createImageData(size, size);
+  let seed = 0x34a81f27;
+  const next = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const coarse = new Float32Array((size / 8) * (size / 8));
+  for (let i = 0; i < coarse.length; i++) coarse[i] = (next() - 0.5) * 44;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const cell = (y >> 3) * (size >> 3) + (x >> 3);
+      const value = Math.max(0, Math.min(255, 158 + coarse[cell] + (next() - 0.5) * 30));
+      const pixel = (y * size + x) * 4;
+      image.data[pixel] = value;
+      image.data[pixel + 1] = value;
+      image.data[pixel + 2] = value;
+      image.data[pixel + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 8;
+  return texture;
+}
+
 function makeCurbTexture(primary: string, secondary: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
@@ -282,11 +315,12 @@ export function buildTrackVisuals(track: BuiltTrack, shadows: boolean): BuiltTra
 
   // Textures
   const asphaltTex = makeAsphaltTexture(theme.asphaltTint);
+  const asphaltMicroTex = makeAsphaltMicroTexture();
   const curbTex = makeCurbTexture(theme.barrierPrimary, theme.barrierSecondary);
   const grassTex = makeGrassTexture(theme.grassColor, theme.grassAccent);
   const barrierTex = makeBarrierTexture(theme.barrierPrimary, theme.barrierSecondary);
   const checkerTex = makeCheckerTexture();
-  disposables.push(asphaltTex, curbTex, grassTex, barrierTex, checkerTex);
+  disposables.push(asphaltTex, asphaltMicroTex, curbTex, grassTex, barrierTex, checkerTex);
 
   // Distant surrounding meadow/coastal floor well below track elevation
   const envGeo = new THREE.PlaneGeometry(3600, 3600);
@@ -353,8 +387,11 @@ export function buildTrackVisuals(track: BuiltTrack, shadows: boolean): BuiltTra
   );
   const roadMat = new THREE.MeshStandardMaterial({
     map: asphaltTex,
-    roughness: 0.80,
-    metalness: 0.06
+    roughnessMap: asphaltMicroTex,
+    bumpMap: asphaltMicroTex,
+    bumpScale: 0.012,
+    roughness: 0.84,
+    metalness: 0.0
   });
   const roadMesh = new THREE.Mesh(roadGeo, roadMat);
   roadMesh.receiveShadow = shadows;

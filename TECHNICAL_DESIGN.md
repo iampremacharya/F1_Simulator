@@ -63,3 +63,10 @@ Values are engineering estimates inspired by modern ground-effect single-seaters
 
 ## 7. Data Flow
 `InputManager / AiDriver` → `VehiclePhysics.step()` (aero, suspension, ARB, powertrain, tires, wheel substeps) → `PhysicsWorld.step()` (Rapier CCD + collisions + impact events) → `RaceRules` & `LapTimer` → interpolated transforms to `FormulaCarMesh`, `CameraManager`, `AudioEngine`, and `RacingHud`.
+
+## 8. Visual and Audio Pipeline
+
+- **Lighting and materials**: Three.js uses sRGB output, ACES filmic tone mapping, a circuit-themed 1024×512 equirectangular environment texture, clearcoat car paint, and procedural asphalt roughness/bump maps. Screen-space reflections remain capped below full canvas resolution.
+- **Livery details**: car number and short driver name are drawn into transparent canvas decals and placed on both sidepods. No external team logos are used.
+- **Audio**: Web Audio layers the six-cylinder firing-order tone (`3 × RPM / 60`), throttle-shaped filtered exhaust noise, ERS-linked sine whine, shift transient, tire scrub, wind and collision thump. All are synthesized cues; recorded car audio is not included.
+- **Verification boundary**: build and integration tests pass. Live GPU frame time, visual composition and audio playback still require browser QA.

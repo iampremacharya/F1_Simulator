@@ -35,6 +35,37 @@ function bodyLoft(sections: Array<[number, number, number, number]>): THREE.Buff
   return geometry;
 }
 
+function makeNumberDecal(identity: CarIdentity): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = 'rgba(6,10,17,0.88)';
+  ctx.strokeStyle = identity.accentColor;
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.roundRect(20, 16, 472, 224, 34);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 164px Arial, sans-serif';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#10151d';
+  ctx.strokeText(String(identity.number), 256, 125);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText(String(identity.number), 256, 125);
+  ctx.fillStyle = identity.accentColor;
+  ctx.font = '700 32px Arial, sans-serif';
+  ctx.fillText(identity.shortName, 256, 211);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
 export class FormulaCarMesh {
   readonly root = new THREE.Group();
   readonly identity: CarIdentity;
@@ -53,10 +84,13 @@ export class FormulaCarMesh {
   constructor(identity: CarIdentity, spec: CarSpec, shadows = true) {
     this.identity = identity;
 
-    const bodyMat = new THREE.MeshStandardMaterial({
+    const bodyMat = new THREE.MeshPhysicalMaterial({
       color: identity.primaryColor,
-      roughness: 0.26,
-      metalness: 0.35
+      roughness: 0.30,
+      metalness: 0.12,
+      clearcoat: 0.86,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 1.0
     });
     const secondaryMat = new THREE.MeshStandardMaterial({
       color: identity.secondaryColor,
@@ -146,6 +180,28 @@ export class FormulaCarMesh {
       add(new THREE.BoxGeometry(0.12, 0.08, 0.65), carbonMat, [s * 0.74, 0.19, -0.38]);
       // Mirrors
       add(new THREE.BoxGeometry(0.22, 0.07, 0.10), secondaryMat, [s * 0.48, 0.65, -0.62]);
+    }
+
+    const numberTexture = makeNumberDecal(identity);
+    const numberMat = new THREE.MeshStandardMaterial({
+      map: numberTexture,
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.42,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1
+    });
+    this.disposables.push(numberTexture, numberMat);
+    for (const side of [-1, 1]) {
+      const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.25), numberMat);
+      decal.position.set(side * 0.792, 0.405, 0.12);
+      decal.rotation.y = side * Math.PI * 0.5;
+      decal.castShadow = false;
+      decal.receiveShadow = false;
+      this.root.add(decal);
+      this.disposables.push(decal.geometry);
     }
 
     // Engine cover, shark fin, and airbox / T-Cam pod

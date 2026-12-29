@@ -2,8 +2,8 @@
 
 ## Run summary
 
-- **Automated tests:** 6 files passed, 25 tests passed (`npm test`, 24.94 s).
-- **Production build:** passed (`npm run build`; TypeScript check and Vite build, 2.68 s; JS bundle 2,737.43 kB / 940.85 kB gzip including Rapier WASM).
+- **Automated tests:** 6 files passed, 25 tests passed (`npm test`, 26.01 s).
+- **Production build:** passed (`npm run build`; TypeScript check and Vite build, 2.85 s; JS bundle 2,746.99 kB / 943.79 kB gzip including Rapier WASM).
 - **Browser presentation QA:** not completed. Local-origin browser access was denied by the browser access gate, so no visual, interaction, audio or GPU performance result is claimed.
 - **Scope:** these tests verify software behavior against project thresholds. They do not validate handling against a real Formula car or team telemetry.
 
@@ -39,6 +39,12 @@ Three tire checks verify the B/C/E equation, force sign, post-peak falloff and l
 - `VehicleStepOptions.windVelocityWorldMs` produces higher drag with a headwind and lower drag with a tailwind.
 
 The force equation follows the [NASA Glenn drag equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/). There is no wind/weather session system or yaw-sensitive aero map yet.
+
+## Visual and audio code changes
+
+- Circuit sky colors now feed an equirectangular environment texture for PBR reflections; the car uses clearcoat paint and side number/name decals; asphalt has procedural roughness and bump detail.
+- Audio adds throttle-shaped exhaust noise, ERS-linked motor whine and a shift transient to the existing RPM harmonics, tire scrub, wind and impact layers.
+- These changes pass TypeScript and integration checks. Browser image quality, frame time and actual audio playback remain unverified because local-origin browser access was denied.
 
 ## Track geometry and lap rules (`tests/track/trackAndTiming.test.ts`)
 
